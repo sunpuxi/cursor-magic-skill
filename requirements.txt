@@ -1,0 +1,4 @@
+pillow>=10.0.0
+# Optional: offline AI background removal for complex real-world photos
+# rembg>=2.0.50
+# onnxruntime>=1.16.0
