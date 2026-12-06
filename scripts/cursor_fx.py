@@ -179,9 +179,20 @@ def main() -> int:
     p_start.add_argument("--pack-dir", default="", help="Generated cursor pack directory (auto-loads png/pet.png)")
     p_start.add_argument("--pet-image", default="", help="Explicit PNG path for the pet follower")
     p_start.add_argument("--pet-size", type=int, default=52, help="Pet follower size in points/px (default: 52)")
-    p_start.add_argument("--trail", choices=["off", "star", "sakura"], default="off", help="Trail style (default: off)")
+    p_start.add_argument(
+        "--trail",
+        choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin"],
+        default="off",
+        help="Trail style (default: off)",
+    )
+    p_start.add_argument(
+        "--click-fx",
+        choices=["off", "firework", "ripple", "merit"],
+        default="off",
+        help="Click effect style (default: off)",
+    )
     p_start.add_argument("--pet", action="store_true", help="Enable spring-physics pet follower")
-    p_start.add_argument("--firework", action="store_true", help="Enable click fireworks")
+    p_start.add_argument("--firework", action="store_true", help="Alias for --click-fx firework")
     p_start.add_argument("--background", action="store_true", help="Detach and run in background (stop with `cursor_fx.py stop`)")
 
     sub.add_parser("stop", help="Stop any running background desktop overlay")
@@ -205,21 +216,20 @@ def main() -> int:
                 pet_image = str(candidate)
                 break
 
+    click_fx = "firework" if args.firework and args.click_fx == "off" else args.click_fx
     # If user didn't pick any specific effect, default to pet follower only (clean, not cluttered)
-    pet_on = args.pet or (args.trail == "off" and not args.firework)
+    pet_on = args.pet or (args.trail == "off" and click_fx == "off")
 
     _stop_existing()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
 
     if host == "darwin":
         binary = _ensure_macos_binary()
-        cmd = [str(binary), "--trail", args.trail, "--pet-size", str(args.pet_size)]
+        cmd = [str(binary), "--trail", args.trail, "--click-fx", click_fx, "--pet-size", str(args.pet_size)]
         if pet_image:
             cmd.extend(["--pet-image", pet_image])
         if pet_on:
             cmd.append("--pet")
-        if args.firework:
-            cmd.append("--firework")
 
         if args.background:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -231,7 +241,7 @@ def main() -> int:
         return subprocess.call(cmd)
 
     if host == "windows":
-        return _run_windows_overlay(args.trail, pet_image or None, args.pet_size, not pet_on, not args.firework)
+        return _run_windows_overlay(args.trail, pet_image or None, args.pet_size, not pet_on, click_fx == "off")
 
     print(f"Desktop overlay is currently supported on macOS and Windows (detected: {host}).", file=sys.stderr)
     return 1

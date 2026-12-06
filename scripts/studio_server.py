@@ -59,11 +59,12 @@ class StudioState:
         self.active_preset: str = "orange-cat"
         self.cursors_payload: Dict[str, Any] = {}
         self.pet_uri: str = ""
-        self.fx: Dict[str, Any] = {"running": False, "trail": "off", "pet": False, "firework": False}
+        self.fx: Dict[str, Any] = {"running": False, "trail": "off", "click_fx": "off", "pet": False}
         self.preset_catalog: List[Dict[str, Any]] = [
             {
                 "id": p.id,
                 "name": p.name,
+                "category": p.category,
                 "accent": p.accent,
                 "pixel_art": p.pixel_art,
                 "outline": p.outline,
@@ -309,14 +310,20 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
 
   .seg {
-    display: inline-flex; background: var(--bg); padding: 3px; border-radius: 10px;
-    border: 1px solid var(--border); gap: 3px;
+    display: flex; flex-wrap: wrap; background: var(--bg); padding: 4px; border-radius: 10px;
+    border: 1px solid var(--border); gap: 4px;
   }
   .seg button {
     border: none; background: transparent; color: var(--muted);
-    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
   }
   .seg button.active { background: var(--card); color: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+  .cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .cat-tab {
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .cat-tab.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
   .switch {
     position: relative; display: inline-block; width: 42px; height: 24px;
@@ -394,8 +401,15 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     <div>
       <div class="card">
         <div class="card-title">
-          <span>🎨 精选指针库（点一下即用）</span>
+          <span>🎨 精选指针库（20 套，点即用）</span>
           <span class="badge">免传图</span>
+        </div>
+        <div class="cat-tabs" id="catTabs">
+          <button class="cat-tab active" data-cat="all">全部</button>
+          <button class="cat-tab" data-cat="pets">🐾 萌宠</button>
+          <button class="cat-tab" data-cat="food">☕ 美食打工</button>
+          <button class="cat-tab" data-cat="tech">✨ 科技魔法</button>
+          <button class="cat-tab" data-cat="season">🎄 氛围节日</button>
         </div>
         <div class="preset-grid" id="presetGrid"></div>
       </div>
@@ -446,23 +460,32 @@ STUDIO_HTML = r"""<!DOCTYPE html>
           <span class="badge" id="fxStatusBadge">已关闭</span>
         </div>
 
-        <div class="row">
-          <span>✨ 鼠标拖尾</span>
+        <div class="field" style="margin-top:4px;">
+          <label>✨ 鼠标拖尾（6 种风格任选）</label>
           <div class="seg" id="trailSeg">
             <button data-val="off" class="active">关闭</button>
             <button data-val="star">✨ 星光</button>
             <button data-val="sakura">🌸 樱花</button>
+            <button data-val="ribbon">🌈 流光丝带</button>
+            <button data-val="bubble">🫧 肥皂泡</button>
+            <button data-val="snow">❄️ 雪花</button>
+            <button data-val="coin">🪙 金币</button>
           </div>
         </div>
 
-        <div class="row">
-          <span>🐾 跟屁虫宠物（停下自动打盹）</span>
-          <label class="switch"><input type="checkbox" id="fxPet" /><span class="slider"></span></label>
+        <div class="field">
+          <label>💥 鼠标点击特效（3 种任选）</label>
+          <div class="seg" id="clickSeg">
+            <button data-val="off" class="active">关闭</button>
+            <button data-val="firework">🎆 烟花</button>
+            <button data-val="ripple">💧 水波纹</button>
+            <button data-val="merit">🪵 功德+1</button>
+          </div>
         </div>
 
-        <div class="row">
-          <span>🎆 鼠标点击烟花</span>
-          <label class="switch"><input type="checkbox" id="fxFirework" /><span class="slider"></span></label>
+        <div class="row" style="margin-top:12px;">
+          <span>🐾 跟屁虫宠物（停下自动打盹）</span>
+          <label class="switch"><input type="checkbox" id="fxPet" /><span class="slider"></span></label>
         </div>
 
         <div class="btn-group" style="margin-top:14px;">
@@ -506,6 +529,8 @@ let state = null;
 let uploadedBase64 = null;
 let animTimers = [];
 let selectedTrail = 'off';
+let selectedClickFx = 'off';
+let activeCat = 'all';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -560,18 +585,20 @@ function renderState(s) {
   }
   document.getElementById('packName').value = s.pack_name || 'Custom Cursor';
 
-  // Render built-in preset gallery
+  // Render built-in preset gallery filtered by category
   const pGrid = document.getElementById('presetGrid');
   if (pGrid && s.presets) {
     pGrid.innerHTML = '';
-    s.presets.forEach((p) => {
-      const btn = document.createElement('button');
-      btn.className = 'preset-btn' + (s.active_preset === p.id ? ' active' : '');
-      btn.dataset.cursorRole = 'link';
-      btn.innerHTML = `<img src="${p.thumb_uri}" alt="${p.name}" /><span>${p.name}</span>`;
-      btn.addEventListener('click', () => selectPreset(p));
-      pGrid.appendChild(btn);
-    });
+    s.presets
+      .filter((p) => activeCat === 'all' || p.category === activeCat)
+      .forEach((p) => {
+        const btn = document.createElement('button');
+        btn.className = 'preset-btn' + (s.active_preset === p.id ? ' active' : '');
+        btn.dataset.cursorRole = 'link';
+        btn.innerHTML = `<img src="${p.thumb_uri}" alt="${p.name}" /><span>${p.name}</span>`;
+        btn.addEventListener('click', () => selectPreset(p));
+        pGrid.appendChild(btn);
+      });
   }
 
   // OS badge
@@ -588,13 +615,16 @@ function renderState(s) {
   }
 
   // FX UI sync
-  const fx = s.fx || { running: false, trail: 'off', pet: false, firework: false };
+  const fx = s.fx || { running: false, trail: 'off', click_fx: 'off', pet: false };
   selectedTrail = fx.trail || 'off';
+  selectedClickFx = fx.click_fx || 'off';
   document.querySelectorAll('#trailSeg button').forEach((b) => {
     b.classList.toggle('active', b.dataset.val === selectedTrail);
   });
+  document.querySelectorAll('#clickSeg button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.val === selectedClickFx);
+  });
   document.getElementById('fxPet').checked = !!fx.pet;
-  document.getElementById('fxFirework').checked = !!fx.firework;
   const fxBadge = document.getElementById('fxStatusBadge');
   fxBadge.textContent = fx.running ? '桌面特效运行中' : '已关闭';
   fxBadge.classList.toggle('ok', !!fx.running);
@@ -620,12 +650,19 @@ function renderState(s) {
 
 async function pushFxUpdate() {
   const pet = document.getElementById('fxPet').checked;
-  const firework = document.getElementById('fxFirework').checked;
-  const enabled = (selectedTrail !== 'off') || pet || firework;
-  const res = await api('/api/fx', { enabled, trail: selectedTrail, pet, firework });
+  const enabled = (selectedTrail !== 'off') || (selectedClickFx !== 'off') || pet;
+  const res = await api('/api/fx', { enabled, trail: selectedTrail, click_fx: selectedClickFx, pet });
   if (res.state) renderState(res.state);
   showToast(res.message || (enabled ? '已更新全桌面特效' : '已关闭桌面特效'));
 }
+
+document.querySelectorAll('#catTabs button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeCat = btn.dataset.cat;
+    document.querySelectorAll('#catTabs button').forEach((b) => b.classList.toggle('active', b === btn));
+    if (state) renderState(state);
+  });
+});
 
 document.querySelectorAll('#trailSeg button').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -634,12 +671,18 @@ document.querySelectorAll('#trailSeg button').forEach((btn) => {
     pushFxUpdate();
   });
 });
+document.querySelectorAll('#clickSeg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedClickFx = btn.dataset.val;
+    document.querySelectorAll('#clickSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+    pushFxUpdate();
+  });
+});
 document.getElementById('fxPet').addEventListener('change', pushFxUpdate);
-document.getElementById('fxFirework').addEventListener('change', pushFxUpdate);
 document.getElementById('stopFxBtn').addEventListener('click', async () => {
   selectedTrail = 'off';
+  selectedClickFx = 'off';
   document.getElementById('fxPet').checked = false;
-  document.getElementById('fxFirework').checked = false;
   await pushFxUpdate();
 });
 
@@ -812,27 +855,34 @@ class StudioHandler(BaseHTTPRequestHandler):
         if self.path == "/api/fx":
             enabled = bool(body.get("enabled", False))
             trail = str(body.get("trail", "off"))
+            click_fx = str(body.get("click_fx", "off"))
             pet = bool(body.get("pet", False))
-            firework = bool(body.get("firework", False))
 
             fx_script = SCRIPT_DIR / "cursor_fx.py"
-            if not enabled or (trail == "off" and not pet and not firework):
+            if not enabled or (trail == "off" and click_fx == "off" and not pet):
                 subprocess.run([sys.executable, str(fx_script), "stop"], check=False)
-                STUDIO.fx = {"running": False, "trail": "off", "pet": False, "firework": False}
+                STUDIO.fx = {"running": False, "trail": "off", "click_fx": "off", "pet": False}
                 self._send_json({"ok": True, "message": "已关闭全桌面特效", "state": STUDIO.snapshot()})
                 return
 
-            cmd = [sys.executable, str(fx_script), "start", "--trail", trail, "--background"]
+            cmd = [
+                sys.executable,
+                str(fx_script),
+                "start",
+                "--trail",
+                trail,
+                "--click-fx",
+                click_fx,
+                "--background",
+            ]
             if STUDIO.pack_dir:
                 cmd.extend(["--pack-dir", str(STUDIO.pack_dir)])
             if pet:
                 cmd.append("--pet")
-            if firework:
-                cmd.append("--firework")
 
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
             ok = proc.returncode == 0
-            STUDIO.fx = {"running": ok, "trail": trail, "pet": pet, "firework": firework}
+            STUDIO.fx = {"running": ok, "trail": trail, "click_fx": click_fx, "pet": pet}
             msg = "✨ 全桌面特效已开启（可在顶部菜单栏 ✨ 随时开关）" if ok else (proc.stderr.strip() or "启动失败")
             self._send_json({"ok": ok, "message": msg, "state": STUDIO.snapshot()})
             return

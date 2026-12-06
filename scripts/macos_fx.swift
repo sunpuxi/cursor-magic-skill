@@ -1,14 +1,16 @@
 import AppKit
 import Foundation
 
-// Usage: macos_fx_bin [--trail off|star|sakura] [--pet-image PATH] [--pet-size 52] [--pet] [--firework]
+// Usage: macos_fx_bin [--trail off|star|sakura|ribbon|bubble|snow|coin]
+//                     [--click-fx off|firework|ripple|merit]
+//                     [--pet] [--pet-image PATH] [--pet-size 52]
 
 class Config {
     var trail: String = "off"
+    var clickFx: String = "off"
     var petEnabled: Bool = false
     var petImagePath: String? = nil
     var petSize: CGFloat = 52
-    var fireworkEnabled: Bool = false
 }
 
 func parseArgs() -> Config {
@@ -19,6 +21,10 @@ func parseArgs() -> Config {
         switch args[i] {
         case "--trail":
             if i + 1 < args.count { cfg.trail = args[i + 1].lowercased(); i += 1 }
+        case "--click-fx":
+            if i + 1 < args.count { cfg.clickFx = args[i + 1].lowercased(); i += 1 }
+        case "--firework":
+            cfg.clickFx = "firework"
         case "--pet-image":
             if i + 1 < args.count { cfg.petImagePath = args[i + 1]; i += 1 }
         case "--pet-size":
@@ -27,10 +33,6 @@ func parseArgs() -> Config {
             cfg.petEnabled = true
         case "--no-pet":
             cfg.petEnabled = false
-        case "--firework":
-            cfg.fireworkEnabled = true
-        case "--no-firework":
-            cfg.fireworkEnabled = false
         default:
             break
         }
@@ -40,9 +42,7 @@ func parseArgs() -> Config {
 }
 
 enum ParticleKind {
-    case star
-    case sakura
-    case spark
+    case star, sakura, spark, bubble, snow, coin
 }
 
 struct Particle {
@@ -59,22 +59,45 @@ struct Particle {
     var color: NSColor
 }
 
-struct ZzzBubble {
+struct RibbonPoint {
     var x: CGFloat
     var y: CGFloat
     var life: CGFloat
+    var hue: CGFloat
+}
+
+struct RippleWave {
+    var x: CGFloat
+    var y: CGFloat
+    var radius: CGFloat
+    var maxRadius: CGFloat
+    var life: CGFloat
+    var color: NSColor
+}
+
+struct FloatText {
+    var x: CGFloat
+    var y: CGFloat
+    var text: String
+    var life: CGFloat
+    var color: NSColor
+    var fontSize: CGFloat
 }
 
 final class FxOverlayView: NSView {
     let config: Config
     var petImage: NSImage?
     var particles: [Particle] = []
-    var zzzList: [ZzzBubble] = []
+    var ribbon: [RibbonPoint] = []
+    var ripples: [RippleWave] = []
+    var floatTexts: [FloatText] = []
 
     var mousePos: NSPoint = NSEvent.mouseLocation
     var lastSpawnPos: NSPoint = NSEvent.mouseLocation
     var lastMoveTime: TimeInterval = ProcessInfo.processInfo.systemUptime
     var prevButtons: Int = 0
+    var ribbonHue: CGFloat = 0.0
+    var meritIdx: Int = 0
 
     var petX: CGFloat = 0
     var petY: CGFloat = 0
@@ -95,6 +118,12 @@ final class FxOverlayView: NSView {
         NSColor(srgbRed: 1.0, green: 0.84, blue: 0.88, alpha: 1),
         NSColor(srgbRed: 1.0, green: 0.94, blue: 0.95, alpha: 1),
     ]
+    let bubbleColors: [NSColor] = [
+        NSColor(srgbRed: 0.56, green: 0.86, blue: 1.0, alpha: 1),
+        NSColor(srgbRed: 1.0, green: 0.70, blue: 0.88, alpha: 1),
+        NSColor(srgbRed: 0.76, green: 0.98, blue: 0.86, alpha: 1),
+        NSColor(srgbRed: 0.82, green: 0.76, blue: 1.0, alpha: 1),
+    ]
     let fwColors: [NSColor] = [
         NSColor(srgbRed: 1.0, green: 0.36, blue: 0.54, alpha: 1),
         NSColor(srgbRed: 1.0, green: 0.82, blue: 0.40, alpha: 1),
@@ -102,6 +131,13 @@ final class FxOverlayView: NSView {
         NSColor(srgbRed: 0.66, green: 0.90, blue: 0.81, alpha: 1),
         NSColor(srgbRed: 0.78, green: 0.49, blue: 1.0, alpha: 1),
         NSColor(srgbRed: 1.0, green: 0.62, blue: 0.11, alpha: 1),
+    ]
+    let meritPhrases = ["功德 +1", "暴富 +1", "好运 +1", "摸鱼 +1", "开心 +1"]
+    let meritColors: [NSColor] = [
+        NSColor(srgbRed: 1.0, green: 0.58, blue: 0.18, alpha: 1),
+        NSColor(srgbRed: 1.0, green: 0.38, blue: 0.58, alpha: 1),
+        NSColor(srgbRed: 0.18, green: 0.76, blue: 0.56, alpha: 1),
+        NSColor(srgbRed: 0.45, green: 0.52, blue: 1.0, alpha: 1),
     ]
 
     init(frame: NSRect, config: Config) {
@@ -121,46 +157,85 @@ final class FxOverlayView: NSView {
     override var isOpaque: Bool { false }
 
     func spawnTrail(at p: NSPoint) {
-        guard config.trail != "off" else { return }
-        let isSakura = (config.trail == "sakura")
-        let count = isSakura ? 1 : 2
-        for _ in 0..<count {
-            let color = (isSakura ? sakuraColors : starColors).randomElement()!
+        switch config.trail {
+        case "star":
+            for _ in 0..<2 {
+                particles.append(Particle(
+                    kind: .star, x: p.x + CGFloat.random(in: -5...5), y: p.y + CGFloat.random(in: -5...5),
+                    vx: CGFloat.random(in: -1.0...1.0), vy: CGFloat.random(in: -0.9...1.2),
+                    size: CGFloat.random(in: 3.5...7.5), rot: CGFloat.random(in: 0...(CGFloat.pi * 2)),
+                    vrot: CGFloat.random(in: -0.14...0.14), life: 1.0, decay: 0.028,
+                    color: starColors.randomElement()!
+                ))
+            }
+        case "sakura":
             particles.append(Particle(
-                kind: isSakura ? .sakura : .star,
-                x: p.x + CGFloat.random(in: -5...5),
-                y: p.y + CGFloat.random(in: -5...5),
-                vx: CGFloat.random(in: isSakura ? -1.3...1.3 : -1.0...1.0),
-                vy: isSakura ? CGFloat.random(in: -1.6 ... -0.5) : CGFloat.random(in: -0.9...1.2),
-                size: isSakura ? CGFloat.random(in: 5...9) : CGFloat.random(in: 3.5...7.5),
-                rot: CGFloat.random(in: 0...(CGFloat.pi * 2)),
-                vrot: CGFloat.random(in: -0.14...0.14),
-                life: 1.0,
-                decay: isSakura ? 0.015 : 0.028,
-                color: color
+                kind: .sakura, x: p.x + CGFloat.random(in: -5...5), y: p.y + CGFloat.random(in: -5...5),
+                vx: CGFloat.random(in: -1.3...1.3), vy: CGFloat.random(in: -1.6 ... -0.5),
+                size: CGFloat.random(in: 5...9), rot: CGFloat.random(in: 0...(CGFloat.pi * 2)),
+                vrot: CGFloat.random(in: -0.14...0.14), life: 1.0, decay: 0.015,
+                color: sakuraColors.randomElement()!
             ))
+        case "bubble":
+            particles.append(Particle(
+                kind: .bubble, x: p.x + CGFloat.random(in: -6...6), y: p.y + CGFloat.random(in: -6...6),
+                vx: CGFloat.random(in: -0.8...0.8), vy: CGFloat.random(in: 0.8...1.9),
+                size: CGFloat.random(in: 6...13), rot: 0, vrot: 0, life: 1.0, decay: 0.016,
+                color: bubbleColors.randomElement()!
+            ))
+        case "snow":
+            particles.append(Particle(
+                kind: .snow, x: p.x + CGFloat.random(in: -8...8), y: p.y + CGFloat.random(in: -4...4),
+                vx: CGFloat.random(in: -0.7...0.7), vy: CGFloat.random(in: -1.6 ... -0.6),
+                size: CGFloat.random(in: 4.5...8.5), rot: CGFloat.random(in: 0...(.pi)),
+                vrot: CGFloat.random(in: -0.06...0.06), life: 1.0, decay: 0.014,
+                color: NSColor(srgbRed: 0.86, green: 0.95, blue: 1.0, alpha: 1)
+            ))
+        case "coin":
+            particles.append(Particle(
+                kind: .coin, x: p.x + CGFloat.random(in: -6...6), y: p.y,
+                vx: CGFloat.random(in: -1.6...1.6), vy: CGFloat.random(in: 1.6...3.2),
+                size: CGFloat.random(in: 7...10), rot: 0, vrot: 0.22, life: 1.0, decay: 0.020,
+                color: NSColor(srgbRed: 1.0, green: 0.80, blue: 0.16, alpha: 1)
+            ))
+        default:
+            break
         }
     }
 
-    func spawnFirework(at p: NSPoint) {
-        guard config.fireworkEnabled else { return }
-        let n = 22
-        for i in 0..<n {
-            let angle = (CGFloat.pi * 2.0 * CGFloat(i)) / CGFloat(n) + CGFloat.random(in: -0.2...0.2)
-            let speed = CGFloat.random(in: 2.2...6.2)
-            particles.append(Particle(
-                kind: .spark,
-                x: p.x,
-                y: p.y,
-                vx: cos(angle) * speed,
-                vy: sin(angle) * speed,
-                size: CGFloat.random(in: 2.6...5.4),
-                rot: 0,
-                vrot: 0,
-                life: 1.0,
-                decay: CGFloat.random(in: 0.020...0.034),
-                color: fwColors.randomElement()!
+    func spawnClickFx(at p: NSPoint) {
+        switch config.clickFx {
+        case "firework":
+            let n = 22
+            for i in 0..<n {
+                let angle = (CGFloat.pi * 2.0 * CGFloat(i)) / CGFloat(n) + CGFloat.random(in: -0.2...0.2)
+                let speed = CGFloat.random(in: 2.2...6.2)
+                particles.append(Particle(
+                    kind: .spark, x: p.x, y: p.y,
+                    vx: cos(angle) * speed, vy: sin(angle) * speed,
+                    size: CGFloat.random(in: 2.6...5.4), rot: 0, vrot: 0,
+                    life: 1.0, decay: CGFloat.random(in: 0.020...0.034),
+                    color: fwColors.randomElement()!
+                ))
+            }
+        case "ripple":
+            ripples.append(RippleWave(
+                x: p.x, y: p.y, radius: 6, maxRadius: 46, life: 1.0,
+                color: NSColor(srgbRed: 0.30, green: 0.72, blue: 1.0, alpha: 1)
             ))
+            ripples.append(RippleWave(
+                x: p.x, y: p.y, radius: 2, maxRadius: 30, life: 0.85,
+                color: NSColor(srgbRed: 1.0, green: 0.45, blue: 0.68, alpha: 1)
+            ))
+        case "merit":
+            let phrase = meritPhrases[meritIdx % meritPhrases.count]
+            let color = meritColors[meritIdx % meritColors.count]
+            meritIdx += 1
+            floatTexts.append(FloatText(
+                x: p.x - 22, y: p.y + 12, text: phrase, life: 1.0, color: color, fontSize: 16
+            ))
+        default:
+            break
         }
     }
 
@@ -174,18 +249,39 @@ final class FxOverlayView: NSView {
         if moved > 0.5 {
             mousePos = localMouse
             lastMoveTime = now
+            if config.trail == "ribbon" {
+                ribbonHue = (ribbonHue + 0.015).truncatingRemainder(dividingBy: 1.0)
+                ribbon.append(RibbonPoint(x: localMouse.x, y: localMouse.y, life: 1.0, hue: ribbonHue))
+                if ribbon.count > 26 { ribbon.removeFirst(ribbon.count - 26) }
+            }
         }
 
-        if hypot(localMouse.x - lastSpawnPos.x, localMouse.y - lastSpawnPos.y) >= 8.0 {
+        let minDist: CGFloat = (config.trail == "bubble" || config.trail == "coin") ? 18.0 : 8.5
+        if hypot(localMouse.x - lastSpawnPos.x, localMouse.y - lastSpawnPos.y) >= minDist {
             spawnTrail(at: localMouse)
             lastSpawnPos = localMouse
         }
 
         let buttons = NSEvent.pressedMouseButtons
         if buttons != 0 && prevButtons == 0 {
-            spawnFirework(at: localMouse)
+            spawnClickFx(at: localMouse)
         }
         prevButtons = buttons
+
+        // Update ribbon
+        ribbon = ribbon.compactMap { pt in
+            var n = pt
+            n.life -= 0.045
+            return n.life > 0 ? n : nil
+        }
+
+        // Update ripples
+        ripples = ripples.compactMap { r in
+            var n = r
+            n.life -= 0.036
+            n.radius = n.maxRadius * (1.0 - n.life * n.life)
+            return n.life > 0 ? n : nil
+        }
 
         // Update particles
         var nextParticles: [Particle] = []
@@ -194,16 +290,21 @@ final class FxOverlayView: NSView {
             p.x += p.vx
             p.y += p.vy
             p.rot += p.vrot
-            if p.kind == .spark {
+            switch p.kind {
+            case .spark:
                 p.vx *= 0.94
-                p.vy = p.vy * 0.94 - 0.11 // macOS y-axis points up
-            } else if p.kind == .sakura {
-                p.vx += sin(CGFloat(now) * 4.5 + p.rot) * 0.03
+                p.vy = p.vy * 0.94 - 0.11
+            case .sakura, .snow:
+                p.vx += sin(CGFloat(now) * 4.0 + p.rot) * 0.025
+            case .bubble:
+                p.vx += sin(CGFloat(now) * 3.0 + p.size) * 0.03
+            case .coin:
+                p.vy -= 0.16
+            case .star:
+                break
             }
             p.life -= p.decay
-            if p.life > 0 {
-                nextParticles.append(p)
-            }
+            if p.life > 0 { nextParticles.append(p) }
         }
         particles = nextParticles
 
@@ -220,17 +321,20 @@ final class FxOverlayView: NSView {
             let isIdle = (now - lastMoveTime) > 1.5 && speed < 0.4
             if isIdle && (now - lastZzzTime) > 0.9 {
                 lastZzzTime = now
-                zzzList.append(ZzzBubble(x: petX + 18, y: petY + 22, life: 1.0))
+                floatTexts.append(FloatText(
+                    x: petX + 18, y: petY + 22, text: "z", life: 1.0,
+                    color: NSColor(srgbRed: 1.0, green: 0.42, blue: 0.62, alpha: 1), fontSize: 13
+                ))
             }
         }
 
-        // Update Zzz bubbles
-        zzzList = zzzList.compactMap { z in
-            var nz = z
-            nz.y += 0.55
-            nz.x += 0.22
-            nz.life -= 0.013
-            return nz.life > 0 ? nz : nil
+        // Update floating texts (merit + Zzz)
+        floatTexts = floatTexts.compactMap { t in
+            var n = t
+            n.y += (t.fontSize > 14 ? 0.95 : 0.55)
+            n.x += (t.fontSize > 14 ? 0.0 : 0.22)
+            n.life -= 0.018
+            return n.life > 0 ? n : nil
         }
 
         self.needsDisplay = true
@@ -257,13 +361,21 @@ final class FxOverlayView: NSView {
         ctx.restoreGState()
     }
 
-    private func drawPetal(ctx: CGContext, p: Particle) {
+    private func drawSnow(ctx: CGContext, p: Particle) {
+        let r = p.size * (0.5 + p.life * 0.5)
         ctx.saveGState()
         ctx.translateBy(x: p.x, y: p.y)
         ctx.rotate(by: p.rot)
-        ctx.setAlpha(p.life)
-        ctx.setFillColor(p.color.cgColor)
-        ctx.fillEllipse(in: CGRect(x: -p.size, y: -p.size * 0.55, width: p.size * 2, height: p.size * 1.1))
+        ctx.setAlpha(p.life * 0.92)
+        ctx.setStrokeColor(p.color.cgColor)
+        ctx.setLineWidth(1.6)
+        ctx.setLineCap(.round)
+        for i in 0..<3 {
+            let a = CGFloat(i) * .pi / 3.0
+            ctx.move(to: CGPoint(x: -cos(a) * r, y: -sin(a) * r))
+            ctx.addLine(to: CGPoint(x: cos(a) * r, y: sin(a) * r))
+        }
+        ctx.strokePath()
         ctx.restoreGState()
     }
 
@@ -271,13 +383,74 @@ final class FxOverlayView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(dirtyRect)
 
-        // Draw particles
+        // 1. Draw rainbow ribbon trail
+        if ribbon.count >= 2 {
+            ctx.saveGState()
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            for i in 1..<ribbon.count {
+                let a = ribbon[i - 1]
+                let b = ribbon[i]
+                let col = NSColor(hue: b.hue, saturation: 0.78, brightness: 1.0, alpha: b.life * 0.85)
+                ctx.setStrokeColor(col.cgColor)
+                ctx.setLineWidth(max(1.5, b.life * 9.0))
+                ctx.beginPath()
+                ctx.move(to: CGPoint(x: a.x, y: a.y))
+                ctx.addLine(to: CGPoint(x: b.x, y: b.y))
+                ctx.strokePath()
+            }
+            ctx.restoreGState()
+        }
+
+        // 2. Draw click ripples
+        for r in ripples {
+            ctx.saveGState()
+            ctx.setStrokeColor(r.color.withAlphaComponent(r.life * 0.85).cgColor)
+            ctx.setLineWidth(max(1.0, r.life * 3.0))
+            ctx.strokeEllipse(in: CGRect(x: r.x - r.radius, y: r.y - r.radius, width: r.radius * 2, height: r.radius * 2))
+            ctx.restoreGState()
+        }
+
+        // 3. Draw particles
         for p in particles {
             switch p.kind {
             case .star:
                 drawStar(ctx: ctx, p: p)
             case .sakura:
-                drawPetal(ctx: ctx, p: p)
+                ctx.saveGState()
+                ctx.translateBy(x: p.x, y: p.y)
+                ctx.rotate(by: p.rot)
+                ctx.setAlpha(p.life)
+                ctx.setFillColor(p.color.cgColor)
+                ctx.fillEllipse(in: CGRect(x: -p.size, y: -p.size * 0.55, width: p.size * 2, height: p.size * 1.1))
+                ctx.restoreGState()
+            case .bubble:
+                let r = p.size
+                ctx.saveGState()
+                ctx.setAlpha(p.life * 0.85)
+                ctx.setFillColor(p.color.withAlphaComponent(0.22).cgColor)
+                ctx.setStrokeColor(p.color.withAlphaComponent(0.88).cgColor)
+                ctx.setLineWidth(1.5)
+                let rect = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+                ctx.fillEllipse(in: rect)
+                ctx.strokeEllipse(in: rect)
+                ctx.setFillColor(NSColor.white.withAlphaComponent(0.85).cgColor)
+                ctx.fillEllipse(in: CGRect(x: p.x - r * 0.45, y: p.y + r * 0.2, width: r * 0.35, height: r * 0.35))
+                ctx.restoreGState()
+            case .snow:
+                drawSnow(ctx: ctx, p: p)
+            case .coin:
+                let w = max(2.2, abs(cos(p.rot)) * p.size)
+                let h = p.size
+                ctx.saveGState()
+                ctx.setAlpha(p.life)
+                ctx.setFillColor(p.color.cgColor)
+                ctx.setStrokeColor(NSColor(srgbRed: 0.78, green: 0.48, blue: 0.05, alpha: 1).cgColor)
+                ctx.setLineWidth(1.6)
+                let rect = CGRect(x: p.x - w, y: p.y - h, width: w * 2, height: h * 2)
+                ctx.fillEllipse(in: rect)
+                ctx.strokeEllipse(in: rect)
+                ctx.restoreGState()
             case .spark:
                 ctx.saveGState()
                 ctx.setAlpha(p.life)
@@ -288,7 +461,7 @@ final class FxOverlayView: NSView {
             }
         }
 
-        // Draw pet follower
+        // 4. Draw pet follower
         if config.petEnabled, let img = petImage {
             let now = CGFloat(ProcessInfo.processInfo.systemUptime)
             let speed = hypot(petVX, petVY)
@@ -306,13 +479,17 @@ final class FxOverlayView: NSView {
             ctx.restoreGState()
         }
 
-        // Draw Zzz bubbles
-        for z in zzzList {
+        // 5. Draw floating texts (功德+1 / Zzz)
+        for t in floatTexts {
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.white.withAlphaComponent(t.life * 0.9)
+            shadow.shadowBlurRadius = 2.0
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.boldSystemFont(ofSize: 13),
-                .foregroundColor: NSColor(srgbRed: 1.0, green: 0.42, blue: 0.62, alpha: z.life),
+                .font: NSFont.boldSystemFont(ofSize: t.fontSize),
+                .foregroundColor: t.color.withAlphaComponent(t.life),
+                .shadow: shadow,
             ]
-            NSString(string: "z").draw(at: NSPoint(x: z.x, y: z.y), withAttributes: attrs)
+            NSString(string: t.text).draw(at: NSPoint(x: t.x, y: t.y), withAttributes: attrs)
         }
     }
 }
@@ -320,11 +497,9 @@ final class FxOverlayView: NSView {
 final class MenuBarController: NSObject {
     let config: Config
     let statusItem: NSStatusItem
-    let trailOffItem = NSMenuItem(title: "拖尾：关闭", action: #selector(setTrailOff), keyEquivalent: "")
-    let trailStarItem = NSMenuItem(title: "拖尾：✨ 星光", action: #selector(setTrailStar), keyEquivalent: "")
-    let trailSakuraItem = NSMenuItem(title: "拖尾：🌸 樱花", action: #selector(setTrailSakura), keyEquivalent: "")
+    var trailItems: [(String, NSMenuItem)] = []
+    var clickItems: [(String, NSMenuItem)] = []
     let petItem = NSMenuItem(title: "🐾 跟屁虫宠物", action: #selector(togglePet), keyEquivalent: "")
-    let fwItem = NSMenuItem(title: "🎆 点击烟花", action: #selector(toggleFirework), keyEquivalent: "")
 
     init(config: Config) {
         self.config = config
@@ -333,46 +508,74 @@ final class MenuBarController: NSObject {
         statusItem.button?.title = "✨"
 
         let menu = NSMenu()
-        for item in [trailOffItem, trailStarItem, trailSakuraItem, petItem, fwItem] {
+        let trails: [(String, String)] = [
+            ("off", "拖尾：关闭"),
+            ("star", "拖尾：✨ 星光"),
+            ("sakura", "拖尾：🌸 樱花"),
+            ("ribbon", "拖尾：🌈 彩虹流光"),
+            ("bubble", "拖尾：🫧 肥皂泡"),
+            ("snow", "拖尾：❄️ 飘落雪花"),
+            ("coin", "拖尾：🪙 像素金币"),
+        ]
+        for (val, title) in trails {
+            let item = NSMenuItem(title: title, action: #selector(selectTrail(_:)), keyEquivalent: "")
+            item.representedObject = val
             item.target = self
+            menu.addItem(item)
+            trailItems.append((val, item))
         }
-        menu.addItem(trailOffItem)
-        menu.addItem(trailStarItem)
-        menu.addItem(trailSakuraItem)
+
         menu.addItem(NSMenuItem.separator())
+
+        let clicks: [(String, String)] = [
+            ("off", "点击特效：关闭"),
+            ("firework", "点击特效：🎆 烟花"),
+            ("ripple", "点击特效：💧 水波纹"),
+            ("merit", "点击特效：🪵 功德+1 漂浮字"),
+        ]
+        for (val, title) in clicks {
+            let item = NSMenuItem(title: title, action: #selector(selectClick(_:)), keyEquivalent: "")
+            item.representedObject = val
+            item.target = self
+            menu.addItem(item)
+            clickItems.append((val, item))
+        }
+
+        menu.addItem(NSMenuItem.separator())
+        petItem.target = self
         menu.addItem(petItem)
-        menu.addItem(fwItem)
+
         menu.addItem(NSMenuItem.separator())
         let quitItem = NSMenuItem(title: "退出特效层", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
+
         statusItem.menu = menu
         syncStates()
     }
 
     func syncStates() {
-        trailOffItem.state = (config.trail == "off") ? .on : .off
-        trailStarItem.state = (config.trail == "star") ? .on : .off
-        trailSakuraItem.state = (config.trail == "sakura") ? .on : .off
+        for (val, item) in trailItems { item.state = (config.trail == val) ? .on : .off }
+        for (val, item) in clickItems { item.state = (config.clickFx == val) ? .on : .off }
         petItem.state = config.petEnabled ? .on : .off
-        fwItem.state = config.fireworkEnabled ? .on : .off
     }
 
-    @objc func setTrailOff() { config.trail = "off"; syncStates() }
-    @objc func setTrailStar() { config.trail = "star"; syncStates() }
-    @objc func setTrailSakura() { config.trail = "sakura"; syncStates() }
+    @objc func selectTrail(_ sender: NSMenuItem) {
+        if let v = sender.representedObject as? String { config.trail = v; syncStates() }
+    }
+    @objc func selectClick(_ sender: NSMenuItem) {
+        if let v = sender.representedObject as? String { config.clickFx = v; syncStates() }
+    }
     @objc func togglePet() { config.petEnabled.toggle(); syncStates() }
-    @objc func toggleFirework() { config.fireworkEnabled.toggle(); syncStates() }
     @objc func quitApp() { NSApp.terminate(nil) }
 }
 
 let config = parseArgs()
 let app = NSApplication.shared
-app.setActivationPolicy(.accessory) // No dock icon
+app.setActivationPolicy(.accessory)
 let menuBar = MenuBarController(config: config)
 _ = menuBar
 
-// Span the union of all connected screens
 var unionFrame = NSRect.zero
 for screen in NSScreen.screens {
     unionFrame = unionFrame.union(screen.frame)

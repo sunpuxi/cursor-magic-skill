@@ -1,4 +1,4 @@
-"""Built-in procedural cute mascot & icon library so users can pick a cursor with one click."""
+"""Built-in procedural cute mascot & icon library (20 themed cursors across 4 categories)."""
 
 from __future__ import annotations
 
@@ -13,11 +13,14 @@ from PIL import Image, ImageDraw
 class PresetDef:
     id: str
     name: str
+    category: str  # pets | food | tech | season
     accent: str
     pixel_art: bool
     outline: int
     render: Callable[[int], Image.Image]
 
+
+# === 1. Pets (萌宠动物) ===
 
 def _draw_orange_cat(size: int = 256) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -49,28 +52,21 @@ def _draw_orange_cat(size: int = 256) -> Image.Image:
 def _draw_shiba(size: int = 256) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Pointy shiba ears
     d.polygon([(48, 114), (62, 34), (114, 82)], fill=(228, 148, 68, 255), outline=(72, 44, 24, 255), width=6)
     d.polygon([(208, 114), (194, 34), (142, 82)], fill=(228, 148, 68, 255), outline=(72, 44, 24, 255), width=6)
     d.polygon([(64, 100), (70, 56), (102, 86)], fill=(255, 224, 194, 255))
     d.polygon([(192, 100), (186, 56), (154, 86)], fill=(255, 224, 194, 255))
-    # Fluffy round cheeks
     d.ellipse((34, 72, 222, 222), fill=(235, 158, 76, 255), outline=(72, 44, 24, 255), width=6)
-    # Cream lower face & cheeks
     d.ellipse((46, 134, 210, 218), fill=(255, 246, 232, 255))
     d.ellipse((86, 118, 170, 192), fill=(255, 246, 232, 255))
-    # Iconic shiba cream eyebrows
     d.ellipse((84, 102, 106, 118), fill=(255, 246, 232, 255))
     d.ellipse((150, 102, 172, 118), fill=(255, 246, 232, 255))
-    # Happy eyes
     d.ellipse((80, 128, 106, 154), fill=(46, 30, 22, 255))
     d.ellipse((150, 128, 176, 154), fill=(46, 30, 22, 255))
     d.ellipse((87, 133, 96, 142), fill=(255, 255, 255, 255))
     d.ellipse((157, 133, 166, 142), fill=(255, 255, 255, 255))
-    # Blush
     d.ellipse((58, 154, 86, 174), fill=(255, 156, 164, 175))
     d.ellipse((170, 154, 198, 174), fill=(255, 156, 164, 175))
-    # Nose & smile
     d.ellipse((116, 152, 140, 168), fill=(52, 34, 26, 255))
     d.arc((106, 164, 128, 186), start=0, end=180, fill=(72, 44, 24, 255), width=4)
     d.arc((128, 164, 150, 186), start=0, end=180, fill=(72, 44, 24, 255), width=4)
@@ -80,70 +76,163 @@ def _draw_shiba(size: int = 256) -> Image.Image:
 def _draw_panda(size: int = 256) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Round black ears
     d.ellipse((42, 38, 104, 100), fill=(38, 40, 48, 255))
     d.ellipse((152, 38, 214, 100), fill=(38, 40, 48, 255))
-    # White round head
     d.ellipse((40, 62, 216, 224), fill=(255, 255, 255, 255), outline=(38, 40, 48, 255), width=6)
-    # Eye patches
     d.ellipse((64, 114, 114, 164), fill=(38, 40, 48, 255))
     d.ellipse((142, 114, 192, 164), fill=(38, 40, 48, 255))
-    # Sparkly eyes
     d.ellipse((80, 128, 100, 148), fill=(255, 255, 255, 255))
     d.ellipse((156, 128, 176, 148), fill=(255, 255, 255, 255))
     d.ellipse((86, 134, 96, 144), fill=(38, 40, 48, 255))
     d.ellipse((160, 134, 170, 144), fill=(38, 40, 48, 255))
-    # Blush
     d.ellipse((56, 164, 86, 182), fill=(255, 158, 178, 190))
     d.ellipse((170, 164, 200, 182), fill=(255, 158, 178, 190))
-    # Nose & smile
     d.ellipse((116, 158, 140, 174), fill=(38, 40, 48, 255))
     d.arc((106, 170, 128, 190), start=0, end=180, fill=(38, 40, 48, 255), width=4)
     d.arc((128, 170, 150, 190), start=0, end=180, fill=(38, 40, 48, 255), width=4)
     return img
 
 
-def _draw_ghost(size: int = 256) -> Image.Image:
+def _draw_capybara(size: int = 256) -> Image.Image:
+    """Chill capybara with a little tangerine on its head."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Ghost body (dome + wavy bottom)
-    d.pieslice((52, 36, 204, 188), start=180, end=360, fill=(246, 244, 255, 255), outline=(88, 76, 138, 255), width=6)
-    d.rectangle((52, 110, 204, 194), fill=(246, 244, 255, 255))
-    d.line([(52, 110), (52, 196)], fill=(88, 76, 138, 255), width=6)
-    d.line([(204, 110), (204, 196)], fill=(88, 76, 138, 255), width=6)
-    # 3 bottom scallops
-    for cx in (77, 128, 179):
-        d.ellipse((cx - 26, 170, cx + 26, 222), fill=(246, 244, 255, 255), outline=(88, 76, 138, 255), width=6)
-    d.rectangle((55, 166, 201, 196), fill=(246, 244, 255, 255))
+    # Small round ears
+    d.ellipse((54, 82, 92, 120), fill=(150, 104, 68, 255), outline=(74, 48, 30, 255), width=6)
+    d.ellipse((164, 82, 202, 120), fill=(150, 104, 68, 255), outline=(74, 48, 30, 255), width=6)
+    # Square-ish soft head
+    d.rounded_rectangle((42, 88, 214, 224), radius=64, fill=(176, 126, 84, 255), outline=(74, 48, 30, 255), width=6)
+    # Lighter snout
+    d.rounded_rectangle((74, 136, 182, 212), radius=38, fill=(208, 162, 120, 255))
+    # Chill half-closed eyes (iconic zen vibe)
+    d.line([(72, 138), (100, 138)], fill=(54, 34, 22, 255), width=7)
+    d.line([(156, 138), (184, 138)], fill=(54, 34, 22, 255), width=7)
+    # Nose & calm mouth
+    d.ellipse((116, 152, 140, 168), fill=(74, 48, 30, 255))
+    d.line([(128, 168), (128, 184)], fill=(74, 48, 30, 255), width=4)
+    d.arc((110, 174, 146, 194), start=0, end=180, fill=(74, 48, 30, 255), width=4)
+    # Tangerine on head!
+    d.ellipse((100, 42, 156, 94), fill=(255, 148, 36, 255), outline=(146, 68, 16, 255), width=5)
+    d.polygon([(128, 44), (144, 26), (156, 38)], fill=(72, 188, 92, 255), outline=(36, 102, 48, 255), width=3)
+    return img
+
+
+def _draw_duck(size: int = 256) -> Image.Image:
+    """Cute chubby yellow duckling."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Top hair tuft
+    d.ellipse((116, 32, 140, 68), fill=(255, 220, 74, 255), outline=(92, 62, 20, 255), width=5)
+    # Round head
+    d.ellipse((44, 58, 212, 220), fill=(255, 224, 82, 255), outline=(92, 62, 20, 255), width=6)
+    # Eyes
+    d.ellipse((80, 114, 104, 138), fill=(46, 32, 20, 255))
+    d.ellipse((152, 114, 176, 138), fill=(46, 32, 20, 255))
+    d.ellipse((86, 118, 94, 126), fill=(255, 255, 255, 255))
+    d.ellipse((158, 118, 166, 126), fill=(255, 255, 255, 255))
+    # Rosy cheeks
+    d.ellipse((58, 142, 86, 160), fill=(255, 146, 150, 185))
+    d.ellipse((170, 142, 198, 160), fill=(255, 146, 150, 185))
+    # Orange beak
+    d.ellipse((98, 138, 158, 174), fill=(255, 136, 48, 255), outline=(116, 52, 16, 255), width=5)
+    return img
+
+
+# === 2. Food & Office Worker (打工人 & 美食) ===
+
+def _draw_iced_coffee(size: int = 256) -> Image.Image:
+    """Iced Americano cup for office workers."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Straw
+    d.polygon([(142, 22), (160, 26), (144, 88), (126, 84)], fill=(64, 196, 146, 255), outline=(34, 88, 68, 255), width=4)
+    # Cup body
+    cup = [(66, 86), (190, 86), (174, 224), (82, 224)]
+    d.polygon(cup, fill=(134, 82, 48, 255), outline=(58, 36, 24, 255), width=6)
+    # Milk swirl top layer
+    d.polygon([(70, 88), (186, 88), (181, 136), (75, 136)], fill=(238, 214, 186, 255))
+    # Ice cubes
+    d.rounded_rectangle((88, 96, 118, 124), radius=6, fill=(255, 255, 255, 210), outline=(180, 196, 210, 255), width=3)
+    d.rounded_rectangle((134, 102, 164, 130), radius=6, fill=(255, 255, 255, 210), outline=(180, 196, 210, 255), width=3)
+    # Dome lid
+    d.rounded_rectangle((58, 70, 198, 92), radius=10, fill=(248, 250, 255, 255), outline=(58, 36, 24, 255), width=5)
+    # Cup sleeve + smiley
+    d.polygon([(74, 142), (182, 142), (176, 194), (80, 194)], fill=(248, 236, 214, 255), outline=(58, 36, 24, 255), width=4)
+    d.ellipse((104, 158, 116, 170), fill=(58, 36, 24, 255))
+    d.ellipse((140, 158, 152, 170), fill=(58, 36, 24, 255))
+    d.arc((116, 166, 140, 182), start=0, end=180, fill=(58, 36, 24, 255), width=4)
+    return img
+
+
+def _draw_muyu(size: int = 256) -> Image.Image:
+    """Cyber wooden fish (电子木鱼 — 功德+1)."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Stick mallet on top-right
+    d.line([(168, 92), (218, 42)], fill=(120, 74, 42, 255), width=12)
+    d.ellipse((152, 76, 188, 112), fill=(255, 196, 98, 255), outline=(88, 48, 24, 255), width=5)
+    # Wooden fish body
+    d.ellipse((36, 92, 214, 224), fill=(214, 136, 68, 255), outline=(82, 44, 20, 255), width=7)
+    # Highlight crescent
+    d.arc((54, 106, 190, 196), start=200, end=330, fill=(246, 186, 120, 255), width=8)
+    # Sound slit + circle
+    d.line([(40, 164), (156, 164)], fill=(72, 36, 16, 255), width=10)
+    d.ellipse((142, 146, 178, 182), fill=(72, 36, 16, 255))
+    return img
+
+
+def _draw_boba_tea(size: int = 256) -> Image.Image:
+    """Cute brown-sugar boba milk tea."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Wide boba straw
+    d.polygon([(116, 22), (140, 22), (140, 86), (116, 86)], fill=(255, 118, 152, 255), outline=(84, 42, 52, 255), width=5)
+    # Cup
+    d.polygon([(64, 84), (192, 84), (176, 224), (80, 224)], fill=(246, 214, 178, 255), outline=(84, 52, 36, 255), width=6)
+    # Lid rim
+    d.rounded_rectangle((56, 70, 200, 92), radius=10, fill=(255, 182, 198, 255), outline=(84, 52, 36, 255), width=5)
+    # Boba pearls at bottom
+    for bx, by in [(96, 204), (118, 208), (140, 206), (160, 202), (108, 186), (132, 188), (154, 184)]:
+        d.ellipse((bx - 10, by - 10, bx + 10, by + 10), fill=(58, 34, 24, 255))
+        d.ellipse((bx - 5, by - 5, bx - 1, by - 1), fill=(255, 255, 255, 190))
     # Cute face
-    d.ellipse((86, 108, 110, 134), fill=(62, 52, 98, 255))
-    d.ellipse((146, 108, 170, 134), fill=(62, 52, 98, 255))
-    d.ellipse((92, 113, 100, 121), fill=(255, 255, 255, 255))
-    d.ellipse((152, 113, 160, 121), fill=(255, 255, 255, 255))
-    d.ellipse((68, 136, 94, 152), fill=(255, 166, 200, 190))
-    d.ellipse((162, 136, 188, 152), fill=(255, 166, 200, 190))
-    d.arc((114, 136, 142, 158), start=0, end=180, fill=(88, 76, 138, 255), width=5)
+    d.ellipse((98, 124, 114, 140), fill=(58, 34, 24, 255))
+    d.ellipse((142, 124, 158, 140), fill=(58, 34, 24, 255))
+    d.ellipse((82, 140, 102, 152), fill=(255, 146, 166, 180))
+    d.ellipse((154, 140, 174, 152), fill=(255, 146, 166, 180))
+    d.arc((116, 136, 140, 152), start=0, end=180, fill=(58, 34, 24, 255), width=4)
+    return img
+
+
+def _draw_fried_egg(size: int = 256) -> Image.Image:
+    """Sunny-side-up fried egg with kawaii yolk face."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Organic egg white puffs
+    for cx, cy, r in [(100, 112, 66), (160, 122, 60), (126, 160, 62), (156, 164, 52), (96, 156, 54)]:
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 253, 246, 255), outline=(218, 206, 188, 255), width=5)
+    for cx, cy, r in [(100, 112, 61), (160, 122, 55), (126, 160, 57), (156, 164, 47), (96, 156, 49)]:
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 253, 246, 255))
+    # Golden yolk
+    d.ellipse((86, 88, 174, 176), fill=(255, 198, 42, 255), outline=(218, 138, 20, 255), width=5)
+    d.ellipse((100, 98, 122, 116), fill=(255, 240, 176, 210))
+    # Face on yolk
+    d.ellipse((106, 126, 118, 138), fill=(72, 42, 18, 255))
+    d.ellipse((142, 126, 154, 138), fill=(72, 42, 18, 255))
+    d.arc((120, 136, 140, 150), start=0, end=180, fill=(72, 42, 18, 255), width=4)
     return img
 
 
 def _draw_strawberry(size: int = 256) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Plump berry body
-    d.polygon(
-        [(128, 224), (58, 156), (48, 102), (82, 68), (174, 68), (208, 102), (198, 156)],
-        fill=(255, 92, 122, 255),
-    )
     d.ellipse((48, 66, 208, 206), fill=(255, 92, 122, 255), outline=(146, 36, 62, 255), width=6)
-    # Seeds
     for sx, sy in [(84, 110), (172, 110), (74, 150), (182, 150), (104, 184), (152, 184)]:
         d.ellipse((sx - 4, sy - 6, sx + 4, sy + 6), fill=(255, 232, 150, 255))
-    # Green leaf crown
     d.polygon([(128, 36), (112, 74), (144, 74)], fill=(74, 196, 106, 255), outline=(36, 110, 58, 255), width=4)
     d.polygon([(76, 68), (118, 62), (104, 96)], fill=(74, 196, 106, 255), outline=(36, 110, 58, 255), width=4)
     d.polygon([(180, 68), (138, 62), (152, 96)], fill=(74, 196, 106, 255), outline=(36, 110, 58, 255), width=4)
     d.polygon([(104, 72), (152, 72), (128, 102)], fill=(96, 214, 124, 255), outline=(36, 110, 58, 255), width=4)
-    # Kawaii face
     d.ellipse((92, 126, 112, 148), fill=(58, 24, 34, 255))
     d.ellipse((144, 126, 164, 148), fill=(58, 24, 34, 255))
     d.ellipse((97, 130, 104, 137), fill=(255, 255, 255, 255))
@@ -152,8 +241,101 @@ def _draw_strawberry(size: int = 256) -> Image.Image:
     return img
 
 
+def _draw_onigiri(size: int = 256) -> Image.Image:
+    """Smiling Japanese rice ball."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Rounded triangle rice ball
+    d.polygon([(128, 42), (44, 196), (212, 196)], fill=(255, 255, 255, 255), outline=(52, 56, 68, 255), width=12)
+    d.ellipse((100, 36, 156, 92), fill=(255, 255, 255, 255))
+    d.ellipse((38, 154, 100, 214), fill=(255, 255, 255, 255))
+    d.ellipse((156, 154, 218, 214), fill=(255, 255, 255, 255))
+    d.polygon([(128, 48), (52, 192), (204, 192)], fill=(255, 255, 255, 255))
+    # Nori seaweed wrap
+    d.rounded_rectangle((84, 158, 172, 214), radius=10, fill=(42, 52, 48, 255))
+    # Cute face
+    d.ellipse((94, 114, 110, 130), fill=(42, 46, 54, 255))
+    d.ellipse((146, 114, 162, 130), fill=(42, 46, 54, 255))
+    d.ellipse((78, 132, 100, 146), fill=(255, 154, 172, 190))
+    d.ellipse((156, 132, 178, 146), fill=(255, 154, 172, 190))
+    d.arc((116, 126, 140, 144), start=0, end=180, fill=(42, 46, 54, 255), width=4)
+    return img
+
+
+# === 3. Tech & Magic (极简 & 魔法) ===
+
+def _draw_glass_arrow(size: int = 256) -> Image.Image:
+    """Translucent liquid-glass aesthetic minimal arrow."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    pts = [(40, 30), (40, 208), (94, 160), (140, 224), (170, 204), (126, 142), (198, 136)]
+    d.polygon(pts, fill=(230, 242, 255, 220), outline=(255, 255, 255, 255), width=10)
+    inner = [(56, 56), (56, 172), (96, 138), (162, 124)]
+    d.polygon(inner, fill=(148, 197, 255, 170))
+    return img
+
+
+def _draw_cyber_arrow(size: int = 256) -> Image.Image:
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    pts = [(36, 28), (36, 212), (96, 162), (144, 226), (176, 204), (130, 142), (206, 134)]
+    d.polygon(pts, fill=(24, 28, 44, 255), outline=(34, 211, 238, 255), width=10)
+    inner = [(56, 58), (56, 174), (96, 140), (168, 122)]
+    d.polygon(inner, fill=(56, 189, 248, 255))
+    return img
+
+
+def _draw_magic_wand(size: int = 256) -> Image.Image:
+    """Sparkly star magic wand pointing top-left."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Handle
+    d.line([(92, 92), (214, 214)], fill=(255, 130, 178, 255), width=22)
+    d.line([(92, 92), (214, 214)], fill=(255, 214, 230, 255), width=8)
+    # 5-point golden star at tip (top-left)
+    cx, cy = 84, 84
+    star_pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * (math.pi / 5)
+        r = 56 if i % 2 == 0 else 24
+        star_pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    d.polygon(star_pts, fill=(255, 214, 70, 255), outline=(214, 134, 24, 255), width=6)
+    return img
+
+
+def _draw_pixel_hand(size: int = 256) -> Image.Image:
+    """Retro classic pixel pointing hand."""
+    grid = [
+        "....XX......",
+        "...X..X.....",
+        "...X..X.....",
+        "...X..X.....",
+        "...X..XXX...",
+        "...X..X..XX.",
+        ".XXX..X..X.X",
+        "X..X..X..X.X",
+        "X..........X",
+        ".X.........X",
+        "..X.......X.",
+        "...XXXXXXX..",
+    ]
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cell = 16
+    ox = (size - 12 * cell) // 2
+    oy = (size - 12 * cell) // 2
+    # Fill interior white first
+    d.rectangle((ox + 3 * cell, oy + 1 * cell, ox + 6 * cell, oy + 11 * cell), fill=(255, 255, 255, 255))
+    d.rectangle((ox + 1 * cell, oy + 6 * cell, ox + 11 * cell, oy + 11 * cell), fill=(255, 255, 255, 255))
+    for r, row in enumerate(grid):
+        for c, ch in enumerate(row):
+            if ch == "X":
+                x0, y0 = ox + c * cell, oy + r * cell
+                d.rectangle((x0, y0, x0 + cell - 1, y0 + cell - 1), fill=(30, 32, 40, 255))
+    return img
+
+
 def _draw_pixel_alien(size: int = 256) -> Image.Image:
-    # Crisp 11x8 classic arcade cute alien scaled cleanly
     grid = [
         "..X.....X..",
         "...X...X...",
@@ -178,6 +360,28 @@ def _draw_pixel_alien(size: int = 256) -> Image.Image:
     return img
 
 
+# === 4. Vibe & Seasonal (氛围 & 节日) ===
+
+def _draw_ghost(size: int = 256) -> Image.Image:
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.pieslice((52, 36, 204, 188), start=180, end=360, fill=(246, 244, 255, 255), outline=(88, 76, 138, 255), width=6)
+    d.rectangle((52, 110, 204, 194), fill=(246, 244, 255, 255))
+    d.line([(52, 110), (52, 196)], fill=(88, 76, 138, 255), width=6)
+    d.line([(204, 110), (204, 196)], fill=(88, 76, 138, 255), width=6)
+    for cx in (77, 128, 179):
+        d.ellipse((cx - 26, 170, cx + 26, 222), fill=(246, 244, 255, 255), outline=(88, 76, 138, 255), width=6)
+    d.rectangle((55, 166, 201, 196), fill=(246, 244, 255, 255))
+    d.ellipse((86, 108, 110, 134), fill=(62, 52, 98, 255))
+    d.ellipse((146, 108, 170, 134), fill=(62, 52, 98, 255))
+    d.ellipse((92, 113, 100, 121), fill=(255, 255, 255, 255))
+    d.ellipse((152, 113, 160, 121), fill=(255, 255, 255, 255))
+    d.ellipse((68, 136, 94, 152), fill=(255, 166, 200, 190))
+    d.ellipse((162, 136, 188, 152), fill=(255, 166, 200, 190))
+    d.arc((114, 136, 142, 158), start=0, end=180, fill=(88, 76, 138, 255), width=5)
+    return img
+
+
 def _draw_sakura(size: int = 256) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -188,32 +392,76 @@ def _draw_sakura(size: int = 256) -> Image.Image:
         py = cy + math.sin(a) * 48
         d.ellipse((px - 42, py - 42, px + 42, py + 42), fill=(255, 186, 206, 255), outline=(214, 102, 140, 255), width=5)
     d.ellipse((cx - 46, cy - 46, cx + 46, cy + 46), fill=(255, 224, 234, 255))
-    # Cute smiling center
     d.ellipse((cx - 22, cy - 10, cx - 10, cy + 4), fill=(92, 42, 62, 255))
     d.ellipse((cx + 10, cy - 10, cx + 22, cy + 4), fill=(92, 42, 62, 255))
     d.arc((cx - 10, cy + 2, cx + 10, cy + 18), start=0, end=180, fill=(92, 42, 62, 255), width=4)
     return img
 
 
-def _draw_cyber_arrow(size: int = 256) -> Image.Image:
+def _draw_snowman(size: int = 256) -> Image.Image:
+    """Cute winter snowman with red scarf & carrot nose."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    pts = [(36, 28), (36, 212), (96, 162), (144, 226), (176, 204), (130, 142), (206, 134)]
-    d.polygon(pts, fill=(24, 28, 44, 255), outline=(34, 211, 238, 255), width=10)
-    inner = [(56, 58), (56, 174), (96, 140), (168, 122)]
-    d.polygon(inner, fill=(56, 189, 248, 255))
+    # Body & head
+    d.ellipse((56, 126, 200, 234), fill=(246, 250, 255, 255), outline=(92, 118, 152, 255), width=6)
+    d.ellipse((74, 56, 182, 158), fill=(255, 255, 255, 255), outline=(92, 118, 152, 255), width=6)
+    # Red scarf
+    d.rounded_rectangle((74, 138, 182, 162), radius=10, fill=(238, 68, 86, 255), outline=(146, 28, 42, 255), width=4)
+    d.rounded_rectangle((144, 152, 168, 198), radius=8, fill=(238, 68, 86, 255), outline=(146, 28, 42, 255), width=4)
+    # Mini top hat
+    d.rectangle((92, 28, 164, 62), fill=(46, 52, 68, 255))
+    d.rounded_rectangle((76, 54, 180, 68), radius=6, fill=(46, 52, 68, 255))
+    # Eyes & carrot nose
+    d.ellipse((102, 92, 116, 106), fill=(36, 40, 52, 255))
+    d.ellipse((140, 92, 154, 106), fill=(36, 40, 52, 255))
+    d.polygon([(128, 108), (128, 122), (166, 116)], fill=(255, 132, 42, 255))
+    return img
+
+
+def _draw_ingot(size: int = 256) -> Image.Image:
+    """Lucky Chinese New Year golden ingot (新年元宝)."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Top golden dome
+    d.ellipse((78, 64, 178, 148), fill=(255, 212, 68, 255), outline=(168, 102, 18, 255), width=6)
+    # Boat-shaped ingot body
+    d.chord((30, 88, 226, 214), start=0, end=180, fill=(255, 192, 42, 255), outline=(168, 102, 18, 255), width=6)
+    d.polygon([(34, 134), (78, 118), (178, 118), (222, 134), (196, 188), (60, 188)], fill=(255, 192, 42, 255))
+    d.arc((30, 88, 226, 214), start=0, end=180, fill=(168, 102, 18, 255), width=6)
+    # Cute lucky face
+    d.ellipse((98, 138, 112, 152), fill=(116, 62, 14, 255))
+    d.ellipse((144, 138, 158, 152), fill=(116, 62, 14, 255))
+    d.ellipse((82, 152, 102, 164), fill=(255, 118, 118, 180))
+    d.ellipse((154, 152, 174, 164), fill=(255, 118, 118, 180))
+    d.arc((116, 146, 140, 162), start=0, end=180, fill=(116, 62, 14, 255), width=4)
     return img
 
 
 PRESETS: List[PresetDef] = [
-    PresetDef("orange-cat", "橘猫大王", "#FF6B9D", False, 5, _draw_orange_cat),
-    PresetDef("shiba", "柴犬团子", "#FF9F1C", False, 5, _draw_shiba),
-    PresetDef("panda", "呆萌熊猫", "#4ADE80", False, 5, _draw_panda),
-    PresetDef("ghost", "软萌幽灵", "#A78BFA", False, 5, _draw_ghost),
-    PresetDef("strawberry", "草莓小甜", "#FF4D6D", False, 5, _draw_strawberry),
-    PresetDef("pixel-alien", "像素外星人", "#38BDF8", True, 4, _draw_pixel_alien),
-    PresetDef("sakura", "樱花团子", "#FF8FAB", False, 5, _draw_sakura),
-    PresetDef("cyber-arrow", "赛博箭头", "#22D3EE", False, 3, _draw_cyber_arrow),
+    # Pets
+    PresetDef("orange-cat", "橘猫大王", "pets", "#FF6B9D", False, 5, _draw_orange_cat),
+    PresetDef("shiba", "柴犬团子", "pets", "#FF9F1C", False, 5, _draw_shiba),
+    PresetDef("panda", "呆萌熊猫", "pets", "#4ADE80", False, 5, _draw_panda),
+    PresetDef("capybara", "卡皮巴拉", "pets", "#FB923C", False, 5, _draw_capybara),
+    PresetDef("duck", "咸鱼小鸭", "pets", "#FACC15", False, 5, _draw_duck),
+    # Food & Office
+    PresetDef("iced-coffee", "冰美式", "food", "#D97706", False, 5, _draw_iced_coffee),
+    PresetDef("muyu", "电子木鱼", "food", "#F59E0B", False, 5, _draw_muyu),
+    PresetDef("boba-tea", "珍珠奶茶", "food", "#F472B6", False, 5, _draw_boba_tea),
+    PresetDef("fried-egg", "荷包蛋", "food", "#FBBF24", False, 5, _draw_fried_egg),
+    PresetDef("strawberry", "草莓小甜", "food", "#FF4D6D", False, 5, _draw_strawberry),
+    PresetDef("onigiri", "微笑饭团", "food", "#34D399", False, 5, _draw_onigiri),
+    # Tech & Magic
+    PresetDef("glass-arrow", "液态玻璃", "tech", "#60A5FA", False, 3, _draw_glass_arrow),
+    PresetDef("cyber-arrow", "赛博箭头", "tech", "#22D3EE", False, 3, _draw_cyber_arrow),
+    PresetDef("magic-wand", "星光魔棒", "tech", "#F472B6", False, 4, _draw_magic_wand),
+    PresetDef("pixel-hand", "像素小手", "tech", "#818CF8", True, 4, _draw_pixel_hand),
+    PresetDef("pixel-alien", "像素外星", "tech", "#38BDF8", True, 4, _draw_pixel_alien),
+    # Vibe & Seasonal
+    PresetDef("ghost", "软萌幽灵", "season", "#A78BFA", False, 5, _draw_ghost),
+    PresetDef("sakura", "樱花团子", "season", "#FF8FAB", False, 5, _draw_sakura),
+    PresetDef("snowman", "圣诞雪人", "season", "#60A5FA", False, 5, _draw_snowman),
+    PresetDef("ingot", "新年元宝", "season", "#F59E0B", False, 5, _draw_ingot),
 ]
 
 PRESETS_BY_ID: Dict[str, PresetDef] = {p.id: p for p in PRESETS}
