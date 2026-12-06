@@ -5,7 +5,7 @@
 #   "pillow>=10.0.0",
 # ]
 # ///
-"""Local Web Studio for custom-cursor-skill: upload, style, preview, toggle desktop FX, and apply/restore."""
+"""Local Web Studio for cursor-magic-skill: 3-column product UI with 20 presets, desktop FX, and native OS apply."""
 
 from __future__ import annotations
 
@@ -119,7 +119,6 @@ class StudioState:
             pixel_art=pixel_art,
         )
 
-        # Save PNGs + pure pet.png
         png_dir = target_dir / "png"
         png_dir.mkdir(exist_ok=True)
         for spec in specs:
@@ -138,7 +137,6 @@ class StudioState:
         )
         pure_pet.save(png_dir / "pet.png", format="PNG")
 
-        # Export Windows + macOS + standalone preview.html
         export_windows_pack(specs, target_dir / "windows", scheme_name=name)
         mac_dir = target_dir / "macos"
         mac_dir.mkdir(exist_ok=True)
@@ -169,11 +167,7 @@ class StudioState:
 
     def os_info(self) -> Dict[str, Any]:
         host = platform.system().lower()
-        mousecape = (
-            Path("/Applications/Mousecape.app").exists()
-            or (Path.home() / "Applications" / "Mousecape.app").exists()
-        ) if host == "darwin" else False
-        return {"os": host, "mousecape_installed": mousecape}
+        return {"os": host}
 
     def snapshot(self) -> Dict[str, Any]:
         return {
@@ -196,341 +190,501 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>✨ Custom Cursor Studio — 专属鼠标指针制作台</title>
+<title>✨ Cursor Magic Studio — 专属鼠标指针制作台</title>
 <style>
   :root {
-    --bg: #f5f6fb;
+    --bg: #f4f6fb;
     --card: #ffffff;
-    --text: #181a24;
-    --muted: #666c7e;
-    --border: rgba(24, 26, 36, 0.09);
-    --accent: #ff5c8a;
-    --accent-soft: rgba(255, 92, 138, 0.12);
+    --card-glass: rgba(255, 255, 255, 0.86);
+    --surface: #f7f8fc;
+    --text: #161822;
+    --muted: #6c7388;
+    --border: rgba(22, 24, 34, 0.085);
+    --accent: #ff5588;
+    --accent-2: #ff7a9f;
+    --accent-soft: rgba(255, 85, 136, 0.12);
     --ok: #16a34a;
-    --ok-soft: rgba(22, 163, 74, 0.12);
-    --checker-a: #f0f2f7;
-    --checker-b: #e4e8f0;
+    --ok-soft: rgba(22, 163, 74, 0.13);
+    --dot: rgba(100, 116, 139, 0.22);
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.07);
   }
   body.dark {
-    --bg: #11131a;
-    --card: #1a1d28;
+    --bg: #0f1118;
+    --card: #171a24;
+    --card-glass: rgba(23, 26, 36, 0.86);
+    --surface: #1e2230;
     --text: #f3f5fa;
-    --muted: #98a0b5;
-    --border: rgba(255, 255, 255, 0.10);
-    --accent: #ff7098;
-    --accent-soft: rgba(255, 112, 152, 0.18);
-    --checker-a: #222634;
-    --checker-b: #2b3042;
+    --muted: #949cb4;
+    --border: rgba(255, 255, 255, 0.09);
+    --accent: #ff6996;
+    --accent-2: #ff8aad;
+    --accent-soft: rgba(255, 105, 150, 0.18);
+    --dot: rgba(148, 163, 184, 0.18);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.35);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
     background: var(--bg);
     color: var(--text);
-    padding: 24px 20px 56px;
     transition: background 0.2s, color 0.2s;
   }
-  .wrap { max-width: 1120px; margin: 0 auto; }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 20px; gap: 12px; flex-wrap: wrap;
-  }
-  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-  .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-  .layout {
-    display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start;
-  }
-  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
 
-  .card {
+  /* Top Frosted Action Bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: var(--card-glass);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #ff8fa8);
+    color: #fff; display: grid; place-items: center; font-size: 16px;
+    box-shadow: 0 4px 12px rgba(255, 85, 136, 0.28);
+  }
+  .brand-title { font-weight: 750; font-size: 15px; letter-spacing: -0.02em; }
+  .pill-ok {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--ok-soft); color: var(--ok);
+  }
+
+  .vibes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .vibe-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .vibe-pill {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    transition: all 0.14s;
+  }
+  .vibe-pill:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .vibe-pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 7px 13px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    transition: all 0.14s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-cta {
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; padding: 8px 15px; border-radius: 10px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(255, 85, 136, 0.30); transition: all 0.14s;
+  }
+  .btn-cta:hover { transform: translateY(-1px); filter: brightness(1.04); }
+  .btn-icon { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; }
+
+  /* 3-Column Studio Workspace */
+  .workspace {
+    flex: 1;
+    max-width: 1440px; width: 100%; margin: 0 auto;
+    padding: 16px 20px 24px;
+    display: grid;
+    grid-template-columns: 274px 1fr 286px;
+    gap: 16px;
+    align-items: stretch;
+  }
+  @media (max-width: 1024px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+
+  .panel {
     background: var(--card); border: 1px solid var(--border); border-radius: 18px;
-    padding: 18px; box-shadow: 0 6px 20px rgba(0,0,0,0.035);
-    margin-bottom: 16px;
+    padding: 14px; box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .card-title {
-    font-size: 15px; font-weight: 700; margin: 0 0 12px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  }
-  .badge {
-    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-    background: var(--accent-soft); color: var(--accent);
-  }
-  .badge.ok { background: var(--ok-soft); color: var(--ok); }
 
-  .dropzone {
-    border: 2px dashed var(--border); border-radius: 14px; padding: 18px 12px;
-    text-align: center; background: var(--bg); transition: border-color 0.15s;
-    position: relative;
+  /* Left Sidebar */
+  .seg-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 4px; border-radius: 12px;
   }
-  .dropzone.drag { border-color: var(--accent); }
-  .dropzone img.thumb {
-    width: 72px; height: 72px; object-fit: contain; border-radius: 10px;
-    margin-bottom: 6px;
+  .seg-tabs button {
+    border: none; background: transparent; color: var(--muted);
+    padding: 7px 8px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    transition: all 0.14s;
   }
-  .dropzone p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-  .dropzone input[type=file] {
-    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  .seg-tabs button.active {
+    background: var(--card); color: var(--text); box-shadow: var(--shadow-sm);
   }
+
+  .cat-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+  .cat-pill {
+    border: 1px solid transparent; background: var(--surface); color: var(--muted);
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .cat-pill.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(255, 85, 136, 0.28); }
 
   .preset-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    max-height: 410px; overflow-y: auto; padding-right: 2px;
   }
-  .preset-btn {
-    border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
-    border-radius: 12px; padding: 8px 4px 7px; text-align: center;
+  .preset-card {
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 12px; padding: 8px 4px 7px;
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     transition: all 0.14s;
   }
-  .preset-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
-  .preset-btn.active { border-color: var(--accent); background: var(--accent-soft); }
-  .preset-btn img { width: 42px; height: 42px; object-fit: contain; pointer-events: none; }
-  .preset-btn span { font-size: 11px; font-weight: 600; line-height: 1.1; }
+  .preset-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .preset-card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .preset-card img { width: 42px; height: 42px; object-fit: contain; pointer-events: none; }
+  .preset-card span { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-  .field { margin-top: 12px; }
-  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: 14px; padding: 22px 12px;
+    text-align: center; background: var(--surface); position: relative; transition: border-color 0.15s;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+  .dropzone img { width: 68px; height: 68px; object-fit: contain; margin-bottom: 6px; border-radius: 10px; }
+  .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .input-text {
     width: 100%; padding: 9px 11px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px;
   }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
-  .row span { font-size: 13px; }
-  .btn {
-    border: 1px solid var(--border); background: var(--card); color: var(--text);
-    padding: 9px 14px; border-radius: 11px; font-size: 13px; font-weight: 600;
-    transition: all 0.12s;
-  }
-  .btn:hover { border-color: var(--accent); }
-  .btn.primary {
-    width: 100%; background: var(--accent); color: #fff; border-color: transparent;
-    padding: 11px 16px; font-size: 14px; margin-top: 14px;
-  }
-  .btn.primary:disabled { opacity: 0.55; }
-  .btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
 
-  .seg {
-    display: flex; flex-wrap: wrap; background: var(--bg); padding: 4px; border-radius: 10px;
-    border: 1px solid var(--border); gap: 4px;
+  .panel-footer {
+    margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted);
   }
-  .seg button {
+  .link-btn { border: none; background: none; color: var(--accent); font-size: 12px; font-weight: 600; padding: 0; }
+  .link-btn:hover { text-decoration: underline; }
+
+  /* Center Stage */
+  .stage {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 16px; box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    min-height: 540px; position: relative; overflow: hidden;
+    background-image: radial-gradient(circle, var(--dot) 1.25px, transparent 1.25px);
+    background-size: 20px 20px;
+  }
+  .stage.bg-mesh {
+    background-image:
+      radial-gradient(at 15% 18%, rgba(255, 92, 138, 0.15) 0px, transparent 52%),
+      radial-gradient(at 85% 82%, rgba(96, 165, 250, 0.18) 0px, transparent 52%),
+      radial-gradient(circle, var(--dot) 1.25px, transparent 1.25px);
+    background-size: 100% 100%, 100% 100%, 20px 20px;
+  }
+  .stage.bg-dark {
+    background-color: #111420; color: #f3f5fa;
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.14) 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+  }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .stage-pill {
+    background: var(--card-glass); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+  .stage-switch {
+    display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px;
+    background: var(--card-glass); backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+  }
+  .stage-switch button {
     border: none; background: transparent; color: var(--muted);
-    padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
-  }
-  .seg button.active { background: var(--card); color: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-  .cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-  .cat-tab {
-    border: 1px solid var(--border); background: var(--bg); color: var(--muted);
     padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
   }
-  .cat-tab.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .stage-switch button.active { background: var(--accent-soft); color: var(--accent); }
 
-  .switch {
-    position: relative; display: inline-block; width: 42px; height: 24px;
+  /* Mock Desktop Window inside Stage */
+  .mock-win {
+    width: 100%; max-width: 480px; margin: auto;
+    background: var(--card-glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 18px;
+    padding: 18px; box-shadow: var(--shadow-md);
+    display: flex; flex-direction: column; gap: 14px; color: var(--text);
   }
+  .mock-win-head { display: flex; align-items: center; justify-content: space-between; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  .mock-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mock-cta {
+    border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; padding: 9px 16px; border-radius: 11px; font-size: 13px; font-weight: 700;
+    box-shadow: 0 4px 12px rgba(255, 85, 136, 0.25);
+  }
+  .mock-chip {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 9px 13px; border-radius: 11px; font-size: 12px; font-weight: 600;
+  }
+  .mock-chip:hover { border-color: var(--accent); }
+
+  /* Floating 8-State Dock */
+  .dock {
+    background: var(--card-glass); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 8px; box-shadow: var(--shadow-sm);
+    display: grid; grid-template-columns: repeat(8, minmax(54px, 1fr)); gap: 6px;
+    overflow-x: auto;
+  }
+  .dock-item {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+    padding: 6px 4px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: border-color 0.14s;
+  }
+  .dock-item:hover { border-color: var(--accent); }
+  .dock-item img { width: 32px; height: 32px; object-fit: contain; pointer-events: none; }
+  .dock-item span { font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+  /* Right Inspector */
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 750; letter-spacing: 0.04em; color: var(--muted);
+    text-transform: uppercase;
+  }
+  .fx-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: var(--surface); color: var(--muted);
+  }
+  .fx-badge.on { background: var(--ok-soft); color: var(--ok); }
+  .prop-label { font-size: 12px; font-weight: 600; margin-bottom: 6px; display: block; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+  .fx-chip {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    padding: 5px 9px; border-radius: 9px; font-size: 11px; font-weight: 600; transition: all 0.12s;
+  }
+  .fx-chip:hover { border-color: var(--accent); color: var(--text); }
+  .fx-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .prop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 500; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  .swatches { display: flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; padding: 0;
+  }
+  .swatch.active { border-color: var(--text); transform: scale(1.12); }
+
+  .switch { position: relative; display: inline-block; width: 38px; height: 22px; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
     position: absolute; inset: 0; background: #cbd2e1; border-radius: 999px; transition: 0.2s;
   }
   .slider:before {
-    content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
+    content: ""; position: absolute; height: 16px; width: 16px; left: 3px; top: 3px;
     background: #fff; border-radius: 50%; transition: 0.2s;
   }
   input:checked + .slider { background: var(--accent); }
-  input:checked + .slider:before { transform: translateX(18px); }
+  input:checked + .slider:before { transform: translateX(16px); }
 
-  .test-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
-    margin-bottom: 14px;
-  }
-  .test-chip {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px 12px; text-align: center; font-size: 13px; font-weight: 600;
-  }
-  .test-chip:hover { border-color: var(--accent); }
-
-  .spec-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;
-  }
-  .spec-item {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
-    padding: 10px; display: flex; align-items: center; gap: 10px;
-  }
-  .spec-box {
-    width: 46px; height: 46px; border-radius: 9px; flex: 0 0 46px;
-    display: grid; place-items: center;
-    background-image: linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
-      linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
-      linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
-    background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0;
-    background-color: var(--checker-b);
-  }
-  .spec-box img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
-  .spec-name { font-size: 12px; font-weight: 700; }
-  .spec-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
-
-  .hint-box {
-    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
-    background: var(--bg); font-size: 12px; color: var(--muted); line-height: 1.5;
-    display: none;
-  }
-  .hint-box.show { display: block; }
+  .hidden { display: none !important; }
   .toast {
-    position: fixed; bottom: 22px; right: 22px; background: var(--text); color: var(--bg);
-    padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
-    opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none; z-index: 999;
+    position: fixed; bottom: 20px; right: 20px; z-index: 99;
+    background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 12px; font-size: 12px; font-weight: 600;
+    opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none;
+    box-shadow: var(--shadow-md);
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 </style>
 </head>
 <body data-cursor-role="normal">
-<div class="wrap">
-  <header>
-    <div>
-      <h1>✨ Custom Cursor Studio</h1>
-      <p class="sub">上传图片 → 一键生成全套指针 → 在这里直接开关「全桌面特效」或「应用到系统」</p>
+
+  <!-- Top Frosted Action Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">✨</div>
+      <span class="brand-title">Cursor Magic</span>
+      <span class="pill-ok" id="osBadge">macOS 原生直换</span>
     </div>
-    <div class="btn-group">
-      <button class="btn" data-cursor-role="link" id="themeBtn">🌙 深浅背景</button>
+
+    <div class="vibes">
+      <span class="vibe-label">一键氛围：</span>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="muyu">🪵 功德打工人</button>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="sakura">🌸 樱花物语</button>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="wand">🌈 星光魔法</button>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="capy">🐾 摸鱼萌宠</button>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn btn-icon" data-cursor-role="link" id="themeBtn" title="切换深浅色">🌙</button>
+      <button class="btn" data-cursor-role="link" id="restoreOsBtn">↩️ 恢复默认</button>
+      <button class="btn-cta" data-cursor-role="link" id="applyOsBtn">🌍 一键应用到系统</button>
     </div>
   </header>
 
-  <div class="layout">
-    <!-- Left: Presets + Custom Upload -->
-    <div>
-      <div class="card">
-        <div class="card-title">
-          <span>🎨 精选指针库（20 套，点即用）</span>
-          <span class="badge">免传图</span>
-        </div>
-        <div class="cat-tabs" id="catTabs">
-          <button class="cat-tab active" data-cat="all">全部</button>
-          <button class="cat-tab" data-cat="pets">🐾 萌宠</button>
-          <button class="cat-tab" data-cat="food">☕ 美食打工</button>
-          <button class="cat-tab" data-cat="tech">✨ 科技魔法</button>
-          <button class="cat-tab" data-cat="season">🎄 氛围节日</button>
+  <!-- 3-Column Studio Workspace -->
+  <main class="workspace">
+
+    <!-- Left Sidebar -->
+    <aside class="panel">
+      <div class="seg-tabs">
+        <button id="tabLib" class="active" data-cursor-role="link">🎨 精选库 (20)</button>
+        <button id="tabUpload" data-cursor-role="link">📷 传图制作</button>
+      </div>
+
+      <div id="paneLib" style="display:flex;flex-direction:column;gap:10px;flex:1;">
+        <div class="cat-strip" id="catTabs">
+          <button class="cat-pill active" data-cat="all">全部</button>
+          <button class="cat-pill" data-cat="pets">🐾 萌宠</button>
+          <button class="cat-pill" data-cat="food">☕ 美食</button>
+          <button class="cat-pill" data-cat="tech">✨ 科技</button>
+          <button class="cat-pill" data-cat="season">🎄 节日</button>
         </div>
         <div class="preset-grid" id="presetGrid"></div>
       </div>
 
-      <div class="card">
-        <div class="card-title">📷 或上传自己的图片 & 微调</div>
-        <div class="dropzone" id="dropzone" data-cursor-role="link">
-          <img class="thumb" id="thumbImg" src="" alt="preview" />
-          <div><strong>点击或拖入宠物照 / 头像</strong></div>
-          <p>支持 PNG / JPG / WEBP，自动去底加贴纸白边</p>
+      <div id="paneUpload" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="dropzone" data-cursor-role="link">
+          <img id="thumbImg" src="" alt="preview" />
+          <div style="font-size:12px;font-weight:700;">点击或拖入宠物照 / 头像</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;">自动去底 · 生成全套 8 状态</div>
           <input type="file" id="fileInput" accept="image/*" />
         </div>
-
-        <div class="field">
-          <label>指针套装名称</label>
-          <input class="input-text" id="packName" data-cursor-role="text" value="Orange Cat" />
-        </div>
-
-        <div class="row">
-          <span>贴纸白边宽度 (<b id="outlineVal">5</b>px)</span>
-          <input type="range" id="outlineRange" min="0" max="8" value="5" />
-        </div>
-
-        <div class="row">
-          <span>复古像素风</span>
-          <label class="switch"><input type="checkbox" id="pixelArt" /><span class="slider"></span></label>
-        </div>
-
-        <div class="row">
-          <span>左上角叠加小箭头</span>
-          <label class="switch"><input type="checkbox" id="withTip" /><span class="slider"></span></label>
-        </div>
-
-        <div class="row">
-          <span>点缀色（闪烁 / 加载环）</span>
-          <input type="color" id="accentColor" value="#ff6b9d" />
-        </div>
-
-        <button class="btn primary" data-cursor-role="link" id="genBtn">✨ 生成 / 更新全套指针</button>
+        <input class="input-text" id="packName" data-cursor-role="text" value="橘猫大王" placeholder="给你的指针起个名字" />
+        <button class="btn-cta" style="width:100%;" data-cursor-role="link" id="genBtn">✨ 生成专属指针</button>
       </div>
-    </div>
 
-    <!-- Right: Global Controls + Live Preview -->
-    <div>
-      <div class="card">
-        <div class="card-title">
-          <span>2. 全局桌面特效（跨软件生效，按需勾选）</span>
-          <span class="badge" id="fxStatusBadge">已关闭</span>
+      <div class="panel-footer">
+        <span>已选：<b id="curPackLabel" style="color:var(--text);">橘猫大王</b></span>
+        <button class="link-btn" data-cursor-role="link" id="openFolderBtn">📂 导出目录</button>
+      </div>
+    </aside>
+
+    <!-- Center Main Stage -->
+    <section class="stage bg-mesh" id="stageBox" data-cursor-role="normal">
+      <div class="stage-bar">
+        <span class="stage-pill" id="stageStatus">🎮 实时试玩大舞台 · 移入测试手感</span>
+        <div class="stage-switch" id="stageBgSwitch">
+          <button class="active" data-bg="mesh">柔光</button>
+          <button data-bg="dot">点阵</button>
+          <button data-bg="dark">暗黑</button>
         </div>
+      </div>
 
-        <div class="field" style="margin-top:4px;">
-          <label>✨ 鼠标拖尾（6 种风格任选）</label>
-          <div class="seg" id="trailSeg">
-            <button data-val="off" class="active">关闭</button>
-            <button data-val="star">✨ 星光</button>
-            <button data-val="sakura">🌸 樱花</button>
-            <button data-val="ribbon">🌈 流光丝带</button>
-            <button data-val="bubble">🫧 肥皂泡</button>
-            <button data-val="snow">❄️ 雪花</button>
-            <button data-val="coin">🪙 金币</button>
+      <div class="mock-win">
+        <div class="mock-win-head">
+          <div class="dots">
+            <i style="background:#ff5f56;"></i>
+            <i style="background:#ffbd2e;"></i>
+            <i style="background:#27c93f;"></i>
           </div>
+          <span style="font-size:11px;color:var(--muted);font-weight:600;">桌面交互模拟区</span>
         </div>
 
-        <div class="field">
-          <label>💥 鼠标点击特效（3 种任选）</label>
-          <div class="seg" id="clickSeg">
-            <button data-val="off" class="active">关闭</button>
-            <button data-val="firework">🎆 烟花</button>
-            <button data-val="ripple">💧 水波纹</button>
-            <button data-val="merit">🪵 功德+1</button>
-          </div>
+        <div class="mock-row">
+          <button class="mock-cta" data-cursor-role="link" id="likeBtn">❤️ 点我测试 (0)</button>
+          <div class="mock-chip" data-cursor-role="busy">⏳ 动态加载</div>
+          <div class="mock-chip" data-cursor-role="working">⚡ 后台运行</div>
         </div>
 
-        <div class="row" style="margin-top:12px;">
-          <span>🐾 跟屁虫宠物（停下自动打盹）</span>
-          <label class="switch"><input type="checkbox" id="fxPet" /><span class="slider"></span></label>
+        <div class="mock-row">
+          <div class="mock-chip" data-cursor-role="unavailable">🚫 禁止点击</div>
+          <div class="mock-chip" data-cursor-role="precision">🎯 精准定位</div>
+          <div class="mock-chip" data-cursor-role="move">✋ 拖动移动</div>
         </div>
 
-        <div class="btn-group" style="margin-top:14px;">
-          <button class="btn" data-cursor-role="link" id="stopFxBtn">关闭全部桌面特效</button>
+        <input class="input-text" data-cursor-role="text" type="text" value="移到这里测试文字选择指针 (I-Beam)..." />
+      </div>
+
+      <div class="dock" id="specDock"></div>
+    </section>
+
+    <!-- Right Inspector Panel -->
+    <aside class="panel">
+      <div class="sec-head">
+        <span>全局桌面特效</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="fx-badge" id="fxStatusBadge">已关闭</span>
+          <button class="link-btn" style="font-size:11px;" id="stopFxBtn">全关</button>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>3. 全局替换系统鼠标指针</span>
-          <span class="badge" id="osBadge">检测系统中...</span>
+      <div>
+        <span class="prop-label">鼠标拖尾</span>
+        <div class="chip-group" id="trailSeg">
+          <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="star">✨ 星光</button>
+          <button class="fx-chip" data-val="sakura">🌸 樱花</button>
+          <button class="fx-chip" data-val="ribbon">🌈 丝带</button>
+          <button class="fx-chip" data-val="bubble">🫧 泡泡</button>
+          <button class="fx-chip" data-val="snow">❄️ 雪花</button>
+          <button class="fx-chip" data-val="coin">🪙 金币</button>
         </div>
-        <div class="btn-group">
-          <button class="btn active" data-cursor-role="link" id="applyOsBtn">🌍 一键应用到系统</button>
-          <button class="btn" data-cursor-role="link" id="restoreOsBtn">↩️ 恢复默认鼠标</button>
-          <button class="btn" data-cursor-role="link" id="openFolderBtn">📂 打开导出文件夹</button>
-        </div>
-        <div class="hint-box" id="osHint"></div>
       </div>
 
-      <div class="card">
-        <div class="card-title">4. 悬停试玩 & 全套 8 状态预览</div>
-        <div class="test-grid">
-          <div class="test-chip" data-cursor-role="link">👆 悬停链接</div>
-          <div class="test-chip" data-cursor-role="busy">⏳ 动态加载</div>
-          <div class="test-chip" data-cursor-role="working">⚡ 后台运行</div>
-          <div class="test-chip" data-cursor-role="text">✍️ 文字选择</div>
-          <div class="test-chip" data-cursor-role="unavailable">🚫 禁止点击</div>
-          <div class="test-chip" data-cursor-role="precision">🎯 精准定位</div>
+      <div>
+        <span class="prop-label">点击特效</span>
+        <div class="chip-group" id="clickSeg">
+          <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="firework">🎆 烟花</button>
+          <button class="fx-chip" data-val="ripple">💧 水波纹</button>
+          <button class="fx-chip" data-val="merit">🪵 功德+1</button>
         </div>
-        <div class="spec-grid" id="specGrid"></div>
       </div>
-    </div>
-  </div>
-</div>
 
-<div class="toast" id="toast"></div>
+      <div class="prop-row">
+        <span>🐾 跟屁虫宠物（停下打盹）</span>
+        <label class="switch"><input type="checkbox" id="fxPet" /><span class="slider"></span></label>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="sec-head"><span>贴纸细节微调</span></div>
+
+      <div>
+        <div class="prop-row" style="margin-bottom:4px;">
+          <span>白边宽度</span>
+          <span style="color:var(--muted);"><b id="outlineVal">5</b> px</span>
+        </div>
+        <input type="range" id="outlineRange" min="0" max="8" value="5" style="width:100%;accent-color:var(--accent);" />
+      </div>
+
+      <div class="prop-row">
+        <span>点缀色</span>
+        <div class="swatches" id="swatchBar">
+          <button class="swatch active" data-color="#ff6b9d" style="background:#ff6b9d;"></button>
+          <button class="swatch" data-color="#fb923c" style="background:#fb923c;"></button>
+          <button class="swatch" data-color="#38bdf8" style="background:#38bdf8;"></button>
+          <button class="swatch" data-color="#4ade80" style="background:#4ade80;"></button>
+          <button class="swatch" data-color="#a78bfa" style="background:#a78bfa;"></button>
+          <input type="color" id="accentColor" value="#ff6b9d" style="width:20px;height:20px;border:none;background:none;padding:0;" />
+        </div>
+      </div>
+
+      <div class="prop-row">
+        <span>复古像素风</span>
+        <label class="switch"><input type="checkbox" id="pixelArt" /><span class="slider"></span></label>
+      </div>
+
+      <div class="prop-row">
+        <span>左上角叠加小箭头</span>
+        <label class="switch"><input type="checkbox" id="withTip" /><span class="slider"></span></label>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
 
 <script>
+const VIBE_PRESETS = {
+  muyu:   { preset: 'muyu',       trail: 'off',    click_fx: 'merit',    pet: false, label: '🪵 功德打工人' },
+  sakura: { preset: 'sakura',     trail: 'sakura', click_fx: 'off',      pet: false, label: '🌸 樱花物语' },
+  wand:   { preset: 'magic-wand', trail: 'ribbon', click_fx: 'firework', pet: false, label: '🌈 星光魔法' },
+  capy:   { preset: 'capybara',   trail: 'off',    click_fx: 'ripple',   pet: true,  label: '🐾 摸鱼萌宠' },
+};
+
 let state = null;
 let uploadedBase64 = null;
 let animTimers = [];
 let selectedTrail = 'off';
 let selectedClickFx = 'off';
 let activeCat = 'all';
+let likeCount = 0;
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -553,7 +707,6 @@ function applyPreviewCursors(cursors) {
   animTimers.forEach(clearInterval);
   animTimers = [];
   if (!cursors) return;
-
   const setRole = (role, idx) => {
     const c = cursors[role];
     if (!c || !c.frames.length) return;
@@ -565,7 +718,6 @@ function applyPreviewCursors(cursors) {
       img.src = c.previewFrames[idx % c.previewFrames.length];
     });
   };
-
   Object.keys(cursors).forEach((role) => setRole(role, 0));
   Object.entries(cursors).forEach(([role, c]) => {
     if (c.frames.length > 1) {
@@ -584,124 +736,63 @@ function renderState(s) {
     document.getElementById('thumbImg').src = s.pet_uri;
   }
   document.getElementById('packName').value = s.pack_name || 'Custom Cursor';
+  document.getElementById('curPackLabel').textContent = s.pack_name || 'Custom Cursor';
 
-  // Render built-in preset gallery filtered by category
-  const pGrid = document.getElementById('presetGrid');
-  if (pGrid && s.presets) {
-    pGrid.innerHTML = '';
-    s.presets
-      .filter((p) => activeCat === 'all' || p.category === activeCat)
-      .forEach((p) => {
-        const btn = document.createElement('button');
-        btn.className = 'preset-btn' + (s.active_preset === p.id ? ' active' : '');
-        btn.dataset.cursorRole = 'link';
-        btn.innerHTML = `<img src="${p.thumb_uri}" alt="${p.name}" /><span>${p.name}</span>`;
-        btn.addEventListener('click', () => selectPreset(p));
-        pGrid.appendChild(btn);
-      });
-  }
-
-  // OS badge
   const os = s.system?.os || '';
-  const osBadge = document.getElementById('osBadge');
-  if (os === 'darwin') {
-    osBadge.textContent = 'macOS · 原生免装一键生效';
-    osBadge.classList.add('ok');
-  } else if (os === 'windows') {
-    osBadge.textContent = 'Windows · 原生一键生效';
-    osBadge.classList.add('ok');
-  } else {
-    osBadge.textContent = os || '未知系统';
-  }
+  document.getElementById('osBadge').textContent = os === 'darwin' ? 'macOS 原生直换' : (os === 'windows' ? 'Windows 原生直换' : os);
 
-  // FX UI sync
+  // Preset grid
+  const pGrid = document.getElementById('presetGrid');
+  pGrid.innerHTML = '';
+  (s.presets || [])
+    .filter((p) => activeCat === 'all' || p.category === activeCat)
+    .forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-card' + (s.active_preset === p.id ? ' active' : '');
+      btn.dataset.cursorRole = 'link';
+      btn.innerHTML = `<img src="${p.thumb_uri}" alt="${p.name}" /><span>${p.name}</span>`;
+      btn.addEventListener('click', () => selectPreset(p));
+      pGrid.appendChild(btn);
+    });
+
+  // FX sync
   const fx = s.fx || { running: false, trail: 'off', click_fx: 'off', pet: false };
   selectedTrail = fx.trail || 'off';
   selectedClickFx = fx.click_fx || 'off';
-  document.querySelectorAll('#trailSeg button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.val === selectedTrail);
-  });
-  document.querySelectorAll('#clickSeg button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.val === selectedClickFx);
-  });
+  document.querySelectorAll('#trailSeg button').forEach((b) => b.classList.toggle('active', b.dataset.val === selectedTrail));
+  document.querySelectorAll('#clickSeg button').forEach((b) => b.classList.toggle('active', b.dataset.val === selectedClickFx));
   document.getElementById('fxPet').checked = !!fx.pet;
   const fxBadge = document.getElementById('fxStatusBadge');
-  fxBadge.textContent = fx.running ? '桌面特效运行中' : '已关闭';
-  fxBadge.classList.toggle('ok', !!fx.running);
+  fxBadge.textContent = fx.running ? '运行中' : '已关闭';
+  fxBadge.classList.toggle('on', !!fx.running);
 
-  // Spec cards
-  const grid = document.getElementById('specGrid');
-  grid.innerHTML = '';
+  // 8-State Dock
+  const dock = document.getElementById('specDock');
+  dock.innerHTML = '';
+  const shortNames = { normal: '默认', link: '链接', busy: '加载', working: '后台', text: '文字', unavailable: '禁止', precision: '精准', move: '拖动' };
   Object.entries(s.cursors || {}).forEach(([role, c]) => {
     const div = document.createElement('div');
-    div.className = 'spec-item';
+    div.className = 'dock-item';
     div.dataset.cursorRole = role;
-    div.innerHTML = `
-      <div class="spec-box"><img data-preview-role="${role}" src="${c.previewFrames[0]}" /></div>
-      <div>
-        <div class="spec-name">${c.zh}</div>
-        <div class="spec-sub">${c.animated ? '动态 ANI' : '静态 CUR'}</div>
-      </div>`;
-    grid.appendChild(div);
+    div.innerHTML = `<img data-preview-role="${role}" src="${c.previewFrames[0]}" /><span>${shortNames[role] || c.zh}</span>`;
+    dock.appendChild(div);
   });
 
   applyPreviewCursors(s.cursors);
 }
 
-async function pushFxUpdate() {
-  const pet = document.getElementById('fxPet').checked;
-  const enabled = (selectedTrail !== 'off') || (selectedClickFx !== 'off') || pet;
-  const res = await api('/api/fx', { enabled, trail: selectedTrail, click_fx: selectedClickFx, pet });
+async function regenerateCurrent() {
+  const res = await api('/api/generate', {
+    image_base64: uploadedBase64,
+    preset_id: uploadedBase64 ? '' : (state?.active_preset || 'orange-cat'),
+    name: document.getElementById('packName').value.trim() || 'Custom Cursor',
+    outline: Number(document.getElementById('outlineRange').value),
+    pixel_art: document.getElementById('pixelArt').checked,
+    with_tip: document.getElementById('withTip').checked,
+    accent_color: document.getElementById('accentColor').value,
+  });
   if (res.state) renderState(res.state);
-  showToast(res.message || (enabled ? '已更新全桌面特效' : '已关闭桌面特效'));
 }
-
-document.querySelectorAll('#catTabs button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    activeCat = btn.dataset.cat;
-    document.querySelectorAll('#catTabs button').forEach((b) => b.classList.toggle('active', b === btn));
-    if (state) renderState(state);
-  });
-});
-
-document.querySelectorAll('#trailSeg button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectedTrail = btn.dataset.val;
-    document.querySelectorAll('#trailSeg button').forEach((b) => b.classList.toggle('active', b === btn));
-    pushFxUpdate();
-  });
-});
-document.querySelectorAll('#clickSeg button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectedClickFx = btn.dataset.val;
-    document.querySelectorAll('#clickSeg button').forEach((b) => b.classList.toggle('active', b === btn));
-    pushFxUpdate();
-  });
-});
-document.getElementById('fxPet').addEventListener('change', pushFxUpdate);
-document.getElementById('stopFxBtn').addEventListener('click', async () => {
-  selectedTrail = 'off';
-  selectedClickFx = 'off';
-  document.getElementById('fxPet').checked = false;
-  await pushFxUpdate();
-});
-
-document.getElementById('outlineRange').addEventListener('input', (e) => {
-  document.getElementById('outlineVal').textContent = e.target.value;
-});
-
-document.getElementById('fileInput').addEventListener('change', (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    uploadedBase64 = reader.result;
-    document.getElementById('thumbImg').src = uploadedBase64;
-    const baseName = file.name.replace(/\.[^.]+$/, '');
-    if (baseName) document.getElementById('packName').value = baseName;
-  };
-  reader.readAsDataURL(file);
-});
 
 async function selectPreset(p) {
   uploadedBase64 = null;
@@ -710,7 +801,6 @@ async function selectPreset(p) {
   document.getElementById('outlineVal').textContent = p.outline;
   document.getElementById('pixelArt').checked = !!p.pixel_art;
   document.getElementById('accentColor').value = p.accent;
-  showToast(`正在切换「${p.name}」...`);
   const res = await api('/api/generate', {
     preset_id: p.id,
     name: p.name,
@@ -725,55 +815,144 @@ async function selectPreset(p) {
   }
 }
 
-document.getElementById('genBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('genBtn');
-  btn.disabled = true;
-  btn.textContent = '正在生成中...';
-  try {
-    const res = await api('/api/generate', {
-      image_base64: uploadedBase64,
-      preset_id: uploadedBase64 ? '' : (state?.active_preset || 'orange-cat'),
-      name: document.getElementById('packName').value.trim() || 'Custom Cursor',
-      outline: Number(document.getElementById('outlineRange').value),
-      pixel_art: document.getElementById('pixelArt').checked,
-      with_tip: document.getElementById('withTip').checked,
-      accent_color: document.getElementById('accentColor').value,
-    });
-    if (res.error) {
-      showToast('生成失败：' + res.error);
-    } else {
-      renderState(res.state);
-      showToast('✨ 全套鼠标指针已生成！');
-    }
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '✨ 生成 / 更新全套指针';
-  }
+async function pushFxUpdate(silent = false) {
+  const pet = document.getElementById('fxPet').checked;
+  const enabled = (selectedTrail !== 'off') || (selectedClickFx !== 'off') || pet;
+  const res = await api('/api/fx', { enabled, trail: selectedTrail, click_fx: selectedClickFx, pet });
+  if (res.state) renderState(res.state);
+  if (!silent) showToast(res.message || (enabled ? '已更新全桌面特效' : '已关闭桌面特效'));
+}
+
+// Left sidebar tabs
+document.getElementById('tabLib').addEventListener('click', () => {
+  document.getElementById('paneLib').classList.remove('hidden');
+  document.getElementById('paneUpload').classList.add('hidden');
+  document.getElementById('tabLib').classList.add('active');
+  document.getElementById('tabUpload').classList.remove('active');
+});
+document.getElementById('tabUpload').addEventListener('click', () => {
+  document.getElementById('paneLib').classList.add('hidden');
+  document.getElementById('paneUpload').classList.remove('hidden');
+  document.getElementById('tabUpload').classList.add('active');
+  document.getElementById('tabLib').classList.remove('active');
 });
 
+// Category filter tabs
+document.querySelectorAll('#catTabs button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeCat = btn.dataset.cat;
+    document.querySelectorAll('#catTabs button').forEach((b) => b.classList.toggle('active', b === btn));
+    if (state) renderState(state);
+  });
+});
+
+// One-click Vibe Presets
+document.querySelectorAll('.vibe-pill').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const v = VIBE_PRESETS[btn.dataset.vibe];
+    if (!v || !state) return;
+    document.querySelectorAll('.vibe-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    const p = (state.presets || []).find((x) => x.id === v.preset);
+    if (p) await selectPreset(p);
+    selectedTrail = v.trail;
+    selectedClickFx = v.click_fx;
+    document.getElementById('fxPet').checked = v.pet;
+    await pushFxUpdate(true);
+    document.getElementById('stageStatus').textContent = `✨ 已激活氛围套装：${v.label}`;
+    showToast(`✨ 已开启「${v.label}」套装`);
+  });
+});
+
+// Stage background switcher
+document.querySelectorAll('#stageBgSwitch button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#stageBgSwitch button').forEach((b) => b.classList.toggle('active', b === btn));
+    const stage = document.getElementById('stageBox');
+    stage.classList.remove('bg-mesh', 'bg-dark');
+    if (btn.dataset.bg === 'mesh') stage.classList.add('bg-mesh');
+    if (btn.dataset.bg === 'dark') stage.classList.add('bg-dark');
+  });
+});
+
+// FX controls
+document.querySelectorAll('#trailSeg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedTrail = btn.dataset.val;
+    document.querySelectorAll('#trailSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+    pushFxUpdate();
+  });
+});
+document.querySelectorAll('#clickSeg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedClickFx = btn.dataset.val;
+    document.querySelectorAll('#clickSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+    pushFxUpdate();
+  });
+});
+document.getElementById('fxPet').addEventListener('change', () => pushFxUpdate());
+document.getElementById('stopFxBtn').addEventListener('click', () => {
+  selectedTrail = 'off';
+  selectedClickFx = 'off';
+  document.getElementById('fxPet').checked = false;
+  document.querySelectorAll('.vibe-pill').forEach((b) => b.classList.remove('active'));
+  pushFxUpdate();
+});
+
+// Sticker fine-tune live updates
+document.getElementById('outlineRange').addEventListener('input', (e) => {
+  document.getElementById('outlineVal').textContent = e.target.value;
+});
+document.getElementById('outlineRange').addEventListener('change', regenerateCurrent);
+document.getElementById('pixelArt').addEventListener('change', regenerateCurrent);
+document.getElementById('withTip').addEventListener('change', regenerateCurrent);
+document.getElementById('accentColor').addEventListener('change', regenerateCurrent);
+document.querySelectorAll('#swatchBar .swatch').forEach((s) => {
+  s.addEventListener('click', () => {
+    document.querySelectorAll('#swatchBar .swatch').forEach((x) => x.classList.toggle('active', x === s));
+    document.getElementById('accentColor').value = s.dataset.color;
+    regenerateCurrent();
+  });
+});
+
+// Upload & generate
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    uploadedBase64 = reader.result;
+    document.getElementById('thumbImg').src = uploadedBase64;
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    if (baseName) document.getElementById('packName').value = baseName;
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('genBtn').addEventListener('click', async () => {
+  await regenerateCurrent();
+  showToast('✨ 专属指针已生成！');
+});
+
+// Global OS actions
 document.getElementById('applyOsBtn').addEventListener('click', async () => {
   const res = await api('/api/install', {});
-  const box = document.getElementById('osHint');
-  box.textContent = res.message || '';
-  box.classList.toggle('show', !!res.message);
-  showToast(res.ok ? '✅ 已触发系统应用' : '⚠️ 需要完成一步安装');
+  showToast(res.message || (res.ok ? '✅ 已全局生效！' : '应用失败'));
 });
-
 document.getElementById('restoreOsBtn').addEventListener('click', async () => {
   const res = await api('/api/restore', {});
-  showToast(res.message || '已恢复默认鼠标');
+  showToast(res.message || '↩️ 已恢复默认鼠标');
 });
-
 document.getElementById('openFolderBtn').addEventListener('click', async () => {
   await api('/api/open-folder', {});
-  showToast('📂 已打开导出文件夹');
+  showToast('📂 已打开导出目录');
 });
-
 document.getElementById('themeBtn').addEventListener('click', () => {
   document.body.classList.toggle('dark');
 });
+document.getElementById('likeBtn').addEventListener('click', () => {
+  likeCount++;
+  document.getElementById('likeBtn').textContent = `❤️ 点我测试 (${likeCount})`;
+});
 
-// Boot
 api('/api/state').then(renderState);
 </script>
 </body>
@@ -783,7 +962,7 @@ api('/api/state').then(renderState);
 
 class StudioHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
-        return  # Keep terminal output clean
+        return
 
     def _send_json(self, data: Dict[str, Any], status: int = HTTPStatus.OK) -> None:
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -883,7 +1062,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
             ok = proc.returncode == 0
             STUDIO.fx = {"running": ok, "trail": trail, "click_fx": click_fx, "pet": pet}
-            msg = "✨ 全桌面特效已开启（可在顶部菜单栏 ✨ 随时开关）" if ok else (proc.stderr.strip() or "启动失败")
+            msg = "✨ 全桌面特效已开启（顶部菜单栏 ✨ 随时开关）" if ok else (proc.stderr.strip() or "启动失败")
             self._send_json({"ok": ok, "message": msg, "state": STUDIO.snapshot()})
             return
 
