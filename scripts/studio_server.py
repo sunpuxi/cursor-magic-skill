@@ -1062,7 +1062,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
             ok = proc.returncode == 0
             STUDIO.fx = {"running": ok, "trail": trail, "click_fx": click_fx, "pet": pet}
-            msg = "✨ 全桌面特效已开启（顶部菜单栏 ✨ 随时开关）" if ok else (proc.stderr.strip() or "启动失败")
+            suffix = "（顶部菜单栏 ✨ 随时开关）" if platform.system().lower() == "darwin" else ""
+            msg = f"✨ 全桌面特效已开启{suffix}" if ok else (proc.stderr.strip() or "启动失败")
             self._send_json({"ok": ok, "message": msg, "state": STUDIO.snapshot()})
             return
 
