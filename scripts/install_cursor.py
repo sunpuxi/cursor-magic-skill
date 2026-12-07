@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,8 @@ STATE_DIR = SKILL_ROOT / ".runtime"
 WIN_BACKUP_FILE = STATE_DIR / "windows_backup.json"
 MAC_APPLY_SRC = SCRIPT_DIR / "macos_apply.swift"
 MAC_APPLY_BIN = STATE_DIR / "macos_apply_bin"
+MAC_ACTIVE_CAPE = STATE_DIR / "active.cape"
+MAC_LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "com.cursormagic.apply.plist"
 
 WIN_REG_KEYS = {
     "normal": "Arrow",
@@ -136,6 +139,31 @@ def _ensure_macos_applier() -> Path:
     return MAC_APPLY_BIN
 
 
+def _write_macos_launch_agent(binary: Path, cape_file: Path) -> None:
+    """Persist cursor theme across macOS reboots/logins via a lightweight LaunchAgent (runs once at login)."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(cape_file, MAC_ACTIVE_CAPE)
+    MAC_LAUNCH_AGENT.parent.mkdir(parents=True, exist_ok=True)
+    plist_obj = {
+        "Label": "com.cursormagic.apply",
+        "ProgramArguments": [str(binary.resolve()), "apply", str(MAC_ACTIVE_CAPE.resolve())],
+        "RunAtLoad": True,
+        "KeepAlive": False,
+        "StandardOutPath": "/tmp/cursormagic_apply.log",
+        "StandardErrorPath": "/tmp/cursormagic_apply.log",
+    }
+    MAC_LAUNCH_AGENT.write_bytes(plistlib.dumps(plist_obj, fmt=plistlib.FMT_XML))
+    subprocess.run(["launchctl", "unload", str(MAC_LAUNCH_AGENT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["launchctl", "load", str(MAC_LAUNCH_AGENT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def _remove_macos_launch_agent() -> None:
+    if MAC_LAUNCH_AGENT.exists():
+        subprocess.run(["launchctl", "unload", str(MAC_LAUNCH_AGENT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        MAC_LAUNCH_AGENT.unlink(missing_ok=True)
+    MAC_ACTIVE_CAPE.unlink(missing_ok=True)
+
+
 def _apply_macos(pack_dir: Path) -> int:
     mac_dir = pack_dir / "macos"
     capes = list(mac_dir.glob("*.cape")) if mac_dir.exists() else []
@@ -146,14 +174,22 @@ def _apply_macos(pack_dir: Path) -> int:
     cape_file = capes[0]
     binary = _ensure_macos_applier()
     proc = subprocess.run([str(binary), "apply", str(cape_file)], capture_output=True, text=True, check=False)
-    if proc.stdout:
-        print(proc.stdout.strip())
-    if proc.stderr:
-        print(proc.stderr.strip(), file=sys.stderr)
+    if proc.returncode == 0:
+        try:
+            _write_macos_launch_agent(binary, cape_file)
+            print("已全局生效并开启开机自动保持（重启后不再失效，点恢复默认可清除）！")
+        except Exception as exc:
+            print(f"{proc.stdout.strip()}（开机自启写入跳过: {exc}）")
+    else:
+        if proc.stdout:
+            print(proc.stdout.strip())
+        if proc.stderr:
+            print(proc.stderr.strip(), file=sys.stderr)
     return proc.returncode
 
 
 def _restore_macos() -> int:
+    _remove_macos_launch_agent()
     binary = _ensure_macos_applier()
     proc = subprocess.run([str(binary), "restore"], capture_output=True, text=True, check=False)
     if proc.stdout:
