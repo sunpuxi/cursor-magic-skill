@@ -939,7 +939,9 @@ document.getElementById('applyOsBtn').addEventListener('click', async () => {
 });
 document.getElementById('restoreOsBtn').addEventListener('click', async () => {
   const res = await api('/api/restore', {});
-  showToast(res.message || '↩️ 已恢复默认鼠标');
+  if (res.state) renderState(res.state);
+  document.querySelectorAll('.vibe-pill').forEach((b) => b.classList.remove('active'));
+  showToast(res.message || '↩️ 已恢复默认鼠标并关闭所有特效');
 });
 document.getElementById('openFolderBtn').addEventListener('click', async () => {
   await api('/api/open-folder', {});
@@ -1083,6 +1085,11 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/restore":
+            # Stop any running desktop FX overlay on all screens + restore OS cursors
+            fx_script = SCRIPT_DIR / "cursor_fx.py"
+            subprocess.run([sys.executable, str(fx_script), "stop"], check=False)
+            STUDIO.fx = {"running": False, "trail": "off", "click_fx": "off", "pet": False}
+
             installer = SCRIPT_DIR / "install_cursor.py"
             proc = subprocess.run(
                 [sys.executable, str(installer), "restore"],
@@ -1091,7 +1098,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 check=False,
             )
             out = (proc.stdout or proc.stderr or "").strip()
-            self._send_json({"ok": proc.returncode == 0, "message": out})
+            self._send_json({"ok": proc.returncode == 0, "message": out, "state": STUDIO.snapshot()})
             return
 
         if self.path == "/api/open-folder":

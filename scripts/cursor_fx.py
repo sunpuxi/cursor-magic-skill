@@ -30,24 +30,35 @@ MAC_BIN = STATE_DIR / "macos_fx_bin"
 
 
 def _stop_existing() -> bool:
-    if not PID_FILE.exists():
-        return False
-    try:
-        pid = int(PID_FILE.read_text(encoding="utf-8").strip())
-        if platform.system().lower() == "windows":
-            subprocess.run(
-                ["taskkill", "/F", "/PID", str(pid)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
-        else:
-            os.kill(pid, signal.SIGTERM)
+    stopped = False
+    if PID_FILE.exists():
+        try:
+            pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+            if platform.system().lower() == "windows":
+                subprocess.run(
+                    ["taskkill", "/F", "/PID", str(pid)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+            else:
+                os.kill(pid, signal.SIGTERM)
+            stopped = True
+        except (ValueError, ProcessLookupError, PermissionError, OSError):
+            pass
         PID_FILE.unlink(missing_ok=True)
-        return True
-    except (ValueError, ProcessLookupError, PermissionError, OSError):
-        PID_FILE.unlink(missing_ok=True)
-        return False
+
+    # Safety net on macOS: ensure no orphaned overlay process remains on any display
+    if platform.system().lower() == "darwin":
+        res = subprocess.run(
+            ["pkill", "-x", "macos_fx_bin"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0:
+            stopped = True
+    return stopped
 
 
 def _ensure_macos_binary() -> Path:

@@ -576,33 +576,40 @@ app.setActivationPolicy(.accessory)
 let menuBar = MenuBarController(config: config)
 _ = menuBar
 
-var unionFrame = NSRect.zero
-for screen in NSScreen.screens {
-    unionFrame = unionFrame.union(screen.frame)
-}
-if unionFrame.isEmpty {
-    unionFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-}
+// Create one click-through transparent overlay window per display (works cleanly with macOS separate Spaces)
+let screens = NSScreen.screens.isEmpty
+    ? [NSScreen.main].compactMap { $0 }
+    : NSScreen.screens
 
-let window = NSWindow(
-    contentRect: unionFrame,
-    styleMask: .borderless,
-    backing: .buffered,
-    defer: false
-)
-window.isOpaque = false
-window.backgroundColor = .clear
-window.hasShadow = false
-window.ignoresMouseEvents = true
-window.level = .screenSaver
-window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+var overlayWindows: [NSWindow] = []
+var overlayViews: [FxOverlayView] = []
 
-let fxView = FxOverlayView(frame: NSRect(origin: .zero, size: unionFrame.size), config: config)
-window.contentView = fxView
-window.orderFrontRegardless()
+for screen in screens {
+    let win = NSWindow(
+        contentRect: screen.frame,
+        styleMask: .borderless,
+        backing: .buffered,
+        defer: false
+    )
+    win.isOpaque = false
+    win.backgroundColor = .clear
+    win.hasShadow = false
+    win.ignoresMouseEvents = true
+    win.level = .screenSaver
+    win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+
+    let view = FxOverlayView(frame: NSRect(origin: .zero, size: screen.frame.size), config: config)
+    win.contentView = view
+    win.orderFrontRegardless()
+    overlayWindows.append(win)
+    overlayViews.append(view)
+}
+_ = overlayWindows
 
 let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { _ in
-    fxView.step()
+    for view in overlayViews {
+        view.step()
+    }
 }
 RunLoop.main.add(timer, forMode: .common)
 
