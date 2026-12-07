@@ -60,7 +60,39 @@ guard let getMainCID = loadSymbol(cgHandle, "CGSMainConnectionID", as: CGSMainCo
 let cid = getMainCID()
 let args = CommandLine.arguments
 
+func nsImageToCGImages(_ img: NSImage) -> [CGImage] {
+    var result: [CGImage] = []
+    let w = max(16, Int(round(img.size.width)))
+    let h = max(16, Int(round(img.size.height)))
+    for scale in [1, 2] {
+        let pw = w * scale
+        let ph = h * scale
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pw,
+            pixelsHigh: ph,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else { continue }
+        rep.size = NSSize(width: w, height: h)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        img.draw(in: NSRect(x: 0, y: 0, width: w, height: h), from: .zero, operation: .copy, fraction: 1.0)
+        NSGraphicsContext.restoreGraphicsState()
+        if let cg = rep.cgImage {
+            result.append(cg)
+        }
+    }
+    return result
+}
+
 if args.count >= 2 && args[1] == "restore" {
+    // 1. Unregister custom overrides first
     if let unregisterAll = loadSymbol(hiHandle, "CoreCursorUnregisterAll", as: CoreCursorUnregisterAllFunc.self) {
         _ = unregisterAll(cid)
     }
@@ -71,7 +103,44 @@ if args.count >= 2 && args[1] == "restore" {
             }
         }
     }
-    print("已恢复 macOS 默认系统鼠标指针。")
+
+    // 2. Immediately re-register native Apple system cursors from AppKit so WindowServer updates visually at once
+    if let registerCursor = loadSymbol(cgHandle, "CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFunc.self) {
+        let defaults: [(String, NSCursor)] = [
+            ("com.apple.coregraphics.Arrow", NSCursor.arrow),
+            ("com.apple.cursor.13", NSCursor.pointingHand),
+            ("com.apple.coregraphics.IBeam", NSCursor.iBeam),
+            ("com.apple.coregraphics.Crosshair", NSCursor.crosshair),
+            ("com.apple.cursor.11", NSCursor.openHand),
+            ("com.apple.cursor.16", NSCursor.operationNotAllowed),
+        ]
+        for (cursorID, cur) in defaults {
+            let imgs = nsImageToCGImages(cur.image)
+            guard !imgs.isEmpty else { continue }
+            let sz = cur.image.size
+            let hs = cur.hotSpot
+            let bounds = CGRect(origin: .zero, size: sz)
+            var seed: Int32 = 0
+            cursorID.withCString { cstr in
+                _ = registerCursor(cid, cstr, true, true, 1, imgs as CFArray, sz, hs, &seed, bounds, 1.0, 0)
+            }
+        }
+        // Reset Wait / Busy back to Arrow if previously overridden
+        let arrowImgs = nsImageToCGImages(NSCursor.arrow.image)
+        if !arrowImgs.isEmpty {
+            let sz = NSCursor.arrow.image.size
+            let hs = NSCursor.arrow.hotSpot
+            let bounds = CGRect(origin: .zero, size: sz)
+            var seed: Int32 = 0
+            for waitID in ["com.apple.coregraphics.Wait", "com.apple.cursor.4"] {
+                waitID.withCString { cstr in
+                    _ = registerCursor(cid, cstr, true, true, 1, arrowImgs as CFArray, sz, hs, &seed, bounds, 1.0, 0)
+                }
+            }
+        }
+    }
+
+    print("已恢复 macOS 默认系统鼠标指针！")
     exit(0)
 }
 
