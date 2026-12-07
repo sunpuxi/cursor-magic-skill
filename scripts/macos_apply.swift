@@ -26,18 +26,10 @@ typealias CGSRegisterCursorWithImagesFunc = @convention(c) (
 typealias CGSRemoveRegisteredCursorFunc = @convention(c) (UInt32, UnsafePointer<CChar>, Bool) -> Int32
 typealias CoreCursorUnregisterAllFunc = @convention(c) (UInt32) -> Int32
 
-let standardCursorIDs = [
-    "com.apple.coregraphics.Arrow",
-    "com.apple.cursor.13",
-    "com.apple.coregraphics.IBeam",
-    "com.apple.coregraphics.Wait",
-    "com.apple.cursor.4",
-    "com.apple.cursor.16",
-    "com.apple.coregraphics.Crosshair",
-    "com.apple.cursor.11",
-    "com.apple.cursor.2",
-    "com.apple.cursor.3",
-]
+_ = NSApplication.shared
+
+let cgHandle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY)
+let hiHandle = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/HIServices", RTLD_LAZY)
 
 func loadSymbol<T>(_ handle: UnsafeMutableRawPointer?, _ name: String, as type: T.Type) -> T? {
     guard let handle = handle, let sym = dlsym(handle, name) else { return nil }
@@ -49,94 +41,169 @@ func pngDataToCGImage(_ data: Data) -> CGImage? {
     return CGImageSourceCreateImageAtIndex(src, 0, nil)
 }
 
-let cgHandle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY)
-let hiHandle = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/HIServices", RTLD_LAZY)
+func renderCanvas(width: Int, height: Int, scale: Int, drawBlock: (CGContext, CGFloat) -> Void) -> CGImage? {
+    let pw = width * scale
+    let ph = height * scale
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: pw,
+        pixelsHigh: ph,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    ) else { return nil }
+    rep.size = NSSize(width: width, height: height)
+    NSGraphicsContext.saveGraphicsState()
+    if let nsCtx = NSGraphicsContext(bitmapImageRep: rep) {
+        NSGraphicsContext.current = nsCtx
+        let ctx = nsCtx.cgContext
+        ctx.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        drawBlock(ctx, CGFloat(scale))
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.cgImage
+}
 
-guard let getMainCID = loadSymbol(cgHandle, "CGSMainConnectionID", as: CGSMainConnectionIDFunc.self) else {
-    fputs("Error: could not load CGSMainConnectionID\n", stderr)
+/// Render authentic macOS classic black arrow with white outline & soft drop shadow.
+func makeDefaultMacArrow() -> ([CGImage], CGSize, CGPoint) {
+    let w = 24, h = 24
+    let drawArrow: (CGContext, CGFloat) -> Void = { ctx, _ in
+        // Flip to top-down coordinates for clean cursor geometry
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 4.5, y: 2.5))
+        path.addLine(to: CGPoint(x: 4.5, y: 18.5))
+        path.addLine(to: CGPoint(x: 8.3, y: 14.8))
+        path.addLine(to: CGPoint(x: 11.2, y: 20.6))
+        path.addLine(to: CGPoint(x: 13.7, y: 19.4))
+        path.addLine(to: CGPoint(x: 10.9, y: 13.7))
+        path.addLine(to: CGPoint(x: 15.8, y: 13.7))
+        path.closeSubpath()
+
+        // Soft drop shadow
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -1.0), blur: 1.8, color: NSColor.black.withAlphaComponent(0.35).cgColor)
+        ctx.addPath(path)
+        ctx.setStrokeColor(NSColor.white.cgColor)
+        ctx.setLineWidth(2.6)
+        ctx.setLineJoin(.miter)
+        ctx.strokePath()
+        ctx.restoreGState()
+
+        // Crisp white border
+        ctx.addPath(path)
+        ctx.setStrokeColor(NSColor.white.cgColor)
+        ctx.setLineWidth(2.4)
+        ctx.setLineJoin(.round)
+        ctx.strokePath()
+
+        // Classic solid black fill
+        ctx.addPath(path)
+        ctx.setFillColor(NSColor.black.cgColor)
+        ctx.fillPath()
+    }
+    let imgs = [1, 2].compactMap { renderCanvas(width: w, height: h, scale: $0, drawBlock: drawArrow) }
+    return (imgs, CGSize(width: w, height: h), CGPoint(x: 4.5, y: 2.5))
+}
+
+/// Render authentic macOS I-Beam text selection cursor.
+func makeDefaultMacIBeam() -> ([CGImage], CGSize, CGPoint) {
+    let w = 16, h = 24
+    let drawIBeam: (CGContext, CGFloat) -> Void = { ctx, _ in
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+        let drawShape: (CGColor, CGFloat) -> Void = { color, lw in
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(lw)
+            ctx.setLineCap(.round)
+            ctx.move(to: CGPoint(x: 8, y: 4)); ctx.addLine(to: CGPoint(x: 8, y: 20))
+            ctx.move(to: CGPoint(x: 5, y: 4)); ctx.addLine(to: CGPoint(x: 11, y: 4))
+            ctx.move(to: CGPoint(x: 5, y: 20)); ctx.addLine(to: CGPoint(x: 11, y: 20))
+            ctx.strokePath()
+        }
+        drawShape(NSColor.white.cgColor, 3.2)
+        drawShape(NSColor.black.cgColor, 1.4)
+    }
+    let imgs = [1, 2].compactMap { renderCanvas(width: w, height: h, scale: $0, drawBlock: drawIBeam) }
+    return (imgs, CGSize(width: w, height: h), CGPoint(x: 8, y: 12))
+}
+
+/// Load an untouched Apple system cursor directly from HIServices Resources/cursors/<folder>/cursor.pdf.
+func loadSystemCursorPDF(folder: String) -> ([CGImage], CGSize, CGPoint)? {
+    let base = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/\(folder)"
+    let pdfPath = "\(base)/cursor.pdf"
+    let plistPath = "\(base)/info.plist"
+    guard let img = NSImage(contentsOfFile: pdfPath) else { return nil }
+    let w = max(16, Int(round(img.size.width)))
+    let h = max(16, Int(round(img.size.height)))
+    var hx: CGFloat = CGFloat(w) / 2.0
+    var hy: CGFloat = CGFloat(h) / 2.0
+    if let pdata = FileManager.default.contents(atPath: plistPath),
+       let pobj = try? PropertyListSerialization.propertyList(from: pdata, options: [], format: nil) as? [String: Any] {
+        if let x = pobj["hotx"] as? Double { hx = CGFloat(x) }
+        if let y = pobj["hoty"] as? Double { hy = CGFloat(y) }
+    }
+    let imgs = [1, 2].compactMap { scale in
+        renderCanvas(width: w, height: h, scale: scale) { _, _ in
+            img.draw(in: NSRect(x: 0, y: 0, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1.0)
+        }
+    }
+    guard !imgs.isEmpty else { return nil }
+    return (imgs, CGSize(width: w, height: h), CGPoint(x: hx, y: hy))
+}
+
+guard let getMainCID = loadSymbol(cgHandle, "CGSMainConnectionID", as: CGSMainConnectionIDFunc.self),
+      let registerCursor = loadSymbol(cgHandle, "CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFunc.self) else {
+    fputs("Error: could not load CoreGraphics cursor symbols\n", stderr)
     exit(1)
 }
 
 let cid = getMainCID()
 let args = CommandLine.arguments
 
-func nsImageToCGImages(_ img: NSImage) -> [CGImage] {
-    var result: [CGImage] = []
-    let w = max(16, Int(round(img.size.width)))
-    let h = max(16, Int(round(img.size.height)))
-    for scale in [1, 2] {
-        let pw = w * scale
-        let ph = h * scale
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: pw,
-            pixelsHigh: ph,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else { continue }
-        rep.size = NSSize(width: w, height: h)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        img.draw(in: NSRect(x: 0, y: 0, width: w, height: h), from: .zero, operation: .copy, fraction: 1.0)
-        NSGraphicsContext.restoreGraphicsState()
-        if let cg = rep.cgImage {
-            result.append(cg)
-        }
-    }
-    return result
-}
-
 if args.count >= 2 && args[1] == "restore" {
-    // 1. Unregister custom overrides first
+    // 1. Remove non-built-in overrides first
     if let unregisterAll = loadSymbol(hiHandle, "CoreCursorUnregisterAll", as: CoreCursorUnregisterAllFunc.self) {
         _ = unregisterAll(cid)
     }
     if let removeCursor = loadSymbol(cgHandle, "CGSRemoveRegisteredCursor", as: CGSRemoveRegisteredCursorFunc.self) {
-        for name in standardCursorIDs {
-            name.withCString { cstr in
-                _ = removeCursor(cid, cstr, true)
-            }
+        for name in ["com.apple.cursor.13", "com.apple.cursor.16", "com.apple.cursor.11", "com.apple.cursor.4"] {
+            name.withCString { _ = removeCursor(cid, $0, true) }
         }
     }
 
-    // 2. Immediately re-register native Apple system cursors from AppKit so WindowServer updates visually at once
-    if let registerCursor = loadSymbol(cgHandle, "CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFunc.self) {
-        let defaults: [(String, NSCursor)] = [
-            ("com.apple.coregraphics.Arrow", NSCursor.arrow),
-            ("com.apple.cursor.13", NSCursor.pointingHand),
-            ("com.apple.coregraphics.IBeam", NSCursor.iBeam),
-            ("com.apple.coregraphics.Crosshair", NSCursor.crosshair),
-            ("com.apple.cursor.11", NSCursor.openHand),
-            ("com.apple.cursor.16", NSCursor.operationNotAllowed),
-        ]
-        for (cursorID, cur) in defaults {
-            let imgs = nsImageToCGImages(cur.image)
-            guard !imgs.isEmpty else { continue }
-            let sz = cur.image.size
-            let hs = cur.hotSpot
-            let bounds = CGRect(origin: .zero, size: sz)
-            var seed: Int32 = 0
-            cursorID.withCString { cstr in
-                _ = registerCursor(cid, cstr, true, true, 1, imgs as CFArray, sz, hs, &seed, bounds, 1.0, 0)
-            }
+    // 2. Re-register authentic macOS default Arrow, IBeam, and HIServices system PDF cursors
+    let (arrowImgs, arrowSz, arrowHs) = makeDefaultMacArrow()
+    let (ibeamImgs, ibeamSz, ibeamHs) = makeDefaultMacIBeam()
+
+    func applyOne(_ id: String, _ imgs: [CGImage], _ sz: CGSize, _ hs: CGPoint) {
+        guard !imgs.isEmpty else { return }
+        var seed: Int32 = 0
+        id.withCString { cstr in
+            _ = registerCursor(cid, cstr, true, true, 1, imgs as CFArray, sz, hs, &seed, CGRect(origin: .zero, size: sz), 1.0, 0)
         }
-        // Reset Wait / Busy back to Arrow if previously overridden
-        let arrowImgs = nsImageToCGImages(NSCursor.arrow.image)
-        if !arrowImgs.isEmpty {
-            let sz = NSCursor.arrow.image.size
-            let hs = NSCursor.arrow.hotSpot
-            let bounds = CGRect(origin: .zero, size: sz)
-            var seed: Int32 = 0
-            for waitID in ["com.apple.coregraphics.Wait", "com.apple.cursor.4"] {
-                waitID.withCString { cstr in
-                    _ = registerCursor(cid, cstr, true, true, 1, arrowImgs as CFArray, sz, hs, &seed, bounds, 1.0, 0)
-                }
-            }
+    }
+
+    applyOne("com.apple.coregraphics.Arrow", arrowImgs, arrowSz, arrowHs)
+    applyOne("com.apple.coregraphics.IBeam", ibeamImgs, ibeamSz, ibeamHs)
+    applyOne("com.apple.coregraphics.Wait", arrowImgs, arrowSz, arrowHs)
+    applyOne("com.apple.cursor.4", arrowImgs, arrowSz, arrowHs)
+
+    let hiMappings: [(String, String)] = [
+        ("com.apple.cursor.13", "pointinghand"),
+        ("com.apple.coregraphics.Crosshair", "cross"),
+        ("com.apple.cursor.11", "openhand"),
+        ("com.apple.cursor.16", "notallowed"),
+    ]
+    for (cursorID, folder) in hiMappings {
+        if let (imgs, sz, hs) = loadSystemCursorPDF(folder: folder) {
+            applyOne(cursorID, imgs, sz, hs)
         }
     }
 
@@ -146,11 +213,6 @@ if args.count >= 2 && args[1] == "restore" {
 
 guard args.count >= 3 && args[1] == "apply" else {
     fputs("Usage: macos_apply_bin apply <file.cape> | restore\n", stderr)
-    exit(1)
-}
-
-guard let registerCursor = loadSymbol(cgHandle, "CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFunc.self) else {
-    fputs("Error: could not load CGSRegisterCursorWithImages\n", stderr)
     exit(1)
 }
 
@@ -168,13 +230,7 @@ var failedIDs: [String] = []
 
 for (cursorID, entry) in cursors {
     guard let reps = entry["Representations"] as? [Data], !reps.isEmpty else { continue }
-
-    var cgImages: [CGImage] = []
-    for repData in reps {
-        if let cgImg = pngDataToCGImage(repData) {
-            cgImages.append(cgImg)
-        }
-    }
+    let cgImages = reps.compactMap { pngDataToCGImage($0) }
     guard !cgImages.isEmpty else { continue }
 
     let w = CGFloat((entry["PointsWide"] as? Double) ?? 32.0)
@@ -190,20 +246,7 @@ for (cursorID, entry) in cursors {
     var seed: Int32 = 0
 
     let err = cursorID.withCString { cstr in
-        registerCursor(
-            cid,
-            cstr,
-            true,
-            true,
-            frameCount,
-            cgImages as CFArray,
-            size,
-            hotspot,
-            &seed,
-            bounds,
-            frameDuration,
-            0
-        )
+        registerCursor(cid, cstr, true, true, frameCount, cgImages as CFArray, size, hotspot, &seed, bounds, frameDuration, 0)
     }
 
     if err == 0 {
