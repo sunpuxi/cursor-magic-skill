@@ -24,7 +24,7 @@ typealias CGSRegisterCursorWithImagesFunc = @convention(c) (
     Int                         // flags / repeatCount
 ) -> Int32
 typealias CGSRemoveRegisteredCursorFunc = @convention(c) (UInt32, UnsafePointer<CChar>, Bool) -> Int32
-typealias CoreCursorUnregisterAllFunc = @convention(c) (UInt32) -> Int32
+typealias CoreCursorSetFunc = @convention(c) (UInt32, Int32) -> Int32
 
 _ = NSApplication.shared
 
@@ -168,10 +168,7 @@ let cid = getMainCID()
 let args = CommandLine.arguments
 
 if args.count >= 2 && args[1] == "restore" {
-    // 1. Remove non-built-in overrides first
-    if let unregisterAll = loadSymbol(hiHandle, "CoreCursorUnregisterAll", as: CoreCursorUnregisterAllFunc.self) {
-        _ = unregisterAll(cid)
-    }
+    // 1. Remove ONLY the specific custom cursor IDs we override (never wipe all system cursors!)
     if let removeCursor = loadSymbol(cgHandle, "CGSRemoveRegisteredCursor", as: CGSRemoveRegisteredCursorFunc.self) {
         for name in ["com.apple.cursor.13", "com.apple.cursor.16", "com.apple.cursor.11", "com.apple.cursor.4"] {
             name.withCString { _ = removeCursor(cid, $0, true) }
@@ -195,19 +192,15 @@ if args.count >= 2 && args[1] == "restore" {
     applyOne("com.apple.coregraphics.Wait", arrowImgs, arrowSz, arrowHs)
     applyOne("com.apple.cursor.4", arrowImgs, arrowSz, arrowHs)
 
-    let hiMappings: [(String, String)] = [
-        ("com.apple.cursor.13", "pointinghand"),
-        ("com.apple.coregraphics.Crosshair", "cross"),
-        ("com.apple.cursor.11", "openhand"),
-        ("com.apple.cursor.16", "notallowed"),
-    ]
-    for (cursorID, folder) in hiMappings {
-        if let (imgs, sz, hs) = loadSystemCursorPDF(folder: folder) {
-            applyOne(cursorID, imgs, sz, hs)
+    // 3. Trigger HIServices to lazily restore all built-in cursors (including all window-border resize arrows)
+    if let coreSet = loadSymbol(hiHandle, "CoreCursorSet", as: CoreCursorSetFunc.self) {
+        for idx: Int32 in 0..<44 {
+            _ = coreSet(cid, idx)
         }
+        _ = coreSet(cid, 0)
     }
 
-    print("已恢复 macOS 默认系统鼠标指针！")
+    print("已恢复 macOS 全部默认系统鼠标指针（含窗口拉伸箭头）！")
     exit(0)
 }
 
