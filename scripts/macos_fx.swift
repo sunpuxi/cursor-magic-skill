@@ -64,6 +64,32 @@ struct BaguaFormation {
     var rot: CGFloat
 }
 
+struct RedStamp {
+    var x: CGFloat
+    var y: CGFloat
+    var text: String
+    var angle: CGFloat
+    var life: CGFloat
+}
+
+struct HexagramFormation {
+    var x: CGFloat
+    var y: CGFloat
+    var life: CGFloat
+    var rot: CGFloat
+}
+
+struct ConstellationNode {
+    var x: CGFloat
+    var y: CGFloat
+    var vx: CGFloat
+    var vy: CGFloat
+    var size: CGFloat
+    var life: CGFloat
+    var major: Bool
+    var color: NSColor
+}
+
 struct Particle {
     var kind: ParticleKind
     var x: CGFloat
@@ -113,8 +139,15 @@ final class FxOverlayView: NSView {
     var bolts: [LightningBolt] = []
     var locks: [TacticalLock] = []
     var baguas: [BaguaFormation] = []
+    var stamps: [RedStamp] = []
+    var hexagrams: [HexagramFormation] = []
+    var starsGraph: [ConstellationNode] = []
     var xianxiaIdx: Int = 0
+    var stampIdx: Int = 0
+    var tarotIdx: Int = 0
     let xianxiaPhrases = ["修为 +100", "渡劫成功", "御剑飞升", "境界突破", "道心稳固"]
+    let stampPhrases = ["已 阅", "准 奏", "驳 回", "准予下班", "禁止蕉绿"]
+    let tarotPhrases = ["✦ 水逆退散 ✦", "✦ 今日大吉 ✦", "✦ 好运暴击 ✦", "✦ 桃花 +1 ✦", "✦ 财运亨通 ✦", "✦ 万事顺遂 ✦"]
 
     var mousePos: NSPoint = NSEvent.mouseLocation
     var lastSpawnPos: NSPoint = NSEvent.mouseLocation
@@ -279,6 +312,24 @@ final class FxOverlayView: NSView {
                     color: NSColor(srgbRed: 0.98, green: 0.78, blue: 0.26, alpha: 1)
                 ))
             }
+        case "constellation":
+            let palette: [NSColor] = [
+                NSColor(srgbRed: 1.0, green: 0.86, blue: 0.44, alpha: 1),
+                NSColor(srgbRed: 0.80, green: 0.64, blue: 1.0, alpha: 1),
+                NSColor(srgbRed: 0.96, green: 0.94, blue: 1.0, alpha: 1),
+            ]
+            let isMajor = Int.random(in: 0...2) == 0
+            starsGraph.append(ConstellationNode(
+                x: p.x + CGFloat.random(in: -10...10),
+                y: p.y + CGFloat.random(in: -10...10),
+                vx: CGFloat.random(in: -0.22...0.22),
+                vy: CGFloat.random(in: -0.22...0.22),
+                size: isMajor ? CGFloat.random(in: 5.0...7.2) : CGFloat.random(in: 3.0...4.6),
+                life: 1.0,
+                major: isMajor,
+                color: palette.randomElement()!
+            ))
+            if starsGraph.count > 28 { starsGraph.removeFirst(starsGraph.count - 28) }
         default:
             break
         }
@@ -362,6 +413,35 @@ final class FxOverlayView: NSView {
                 x: p.x - 28, y: p.y + 18, text: phrase, life: 1.0,
                 color: NSColor(srgbRed: 1.0, green: 0.78, blue: 0.22, alpha: 1), fontSize: 16
             ))
+        case "stamp":
+            let text = stampPhrases[stampIdx % stampPhrases.count]
+            stampIdx += 1
+            stamps.append(RedStamp(
+                x: p.x, y: p.y, text: text,
+                angle: CGFloat.random(in: -0.22...0.22),
+                life: 1.0
+            ))
+        case "tarot":
+            hexagrams.append(HexagramFormation(
+                x: p.x, y: p.y, life: 1.0, rot: CGFloat.random(in: 0...(.pi / 3))
+            ))
+            let fortune = tarotPhrases[tarotIdx % tarotPhrases.count]
+            tarotIdx += 1
+            floatTexts.append(FloatText(
+                x: p.x - 42, y: p.y + 20, text: fortune, life: 1.0,
+                color: NSColor(srgbRed: 0.72, green: 0.46, blue: 1.0, alpha: 1), fontSize: 15
+            ))
+            for i in 0..<8 {
+                let a = (CGFloat.pi * 2.0 * CGFloat(i)) / 8.0
+                particles.append(Particle(
+                    kind: .star, x: p.x + cos(a) * 14, y: p.y + sin(a) * 14,
+                    vx: cos(a) * 1.6, vy: sin(a) * 1.6,
+                    size: 4.5, rot: a, vrot: 0.1, life: 1.0, decay: 0.03,
+                    color: i % 2 == 0
+                        ? NSColor(srgbRed: 1.0, green: 0.84, blue: 0.38, alpha: 1)
+                        : NSColor(srgbRed: 0.80, green: 0.60, blue: 1.0, alpha: 1)
+                ))
+            }
         default:
             break
         }
@@ -385,7 +465,9 @@ final class FxOverlayView: NSView {
             }
         }
 
-        let minDist: CGFloat = (config.trail == "bubble" || config.trail == "coin") ? 18.0 : 8.5
+        let minDist: CGFloat = (config.trail == "constellation")
+            ? 24.0
+            : ((config.trail == "bubble" || config.trail == "coin") ? 18.0 : 8.5)
         if hypot(localMouse.x - lastSpawnPos.x, localMouse.y - lastSpawnPos.y) >= minDist {
             spawnTrail(at: localMouse)
             lastSpawnPos = localMouse
@@ -427,6 +509,24 @@ final class FxOverlayView: NSView {
             var n = g
             n.life -= 0.022
             n.rot += 0.032
+            return n.life > 0 ? n : nil
+        }
+        stamps = stamps.compactMap { s in
+            var n = s
+            n.life -= 0.016
+            return n.life > 0 ? n : nil
+        }
+        hexagrams = hexagrams.compactMap { h in
+            var n = h
+            n.life -= 0.020
+            n.rot -= 0.028
+            return n.life > 0 ? n : nil
+        }
+        starsGraph = starsGraph.compactMap { nd in
+            var n = nd
+            n.x += n.vx
+            n.y += n.vy
+            n.life -= 0.015
             return n.life > 0 ? n : nil
         }
 
@@ -567,6 +667,112 @@ final class FxOverlayView: NSView {
                     ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
                 }
             }
+            ctx.restoreGState()
+        }
+
+        // 1.2 Draw constellation star-chart lines & nodes
+        if !starsGraph.isEmpty {
+            ctx.saveGState()
+            let linkDist: CGFloat = 96.0
+            for i in 0..<starsGraph.count {
+                for j in (i + 1)..<starsGraph.count {
+                    let a = starsGraph[i]
+                    let b = starsGraph[j]
+                    let d = hypot(a.x - b.x, a.y - b.y)
+                    if d < linkDist {
+                        let alpha = min(a.life, b.life) * (1.0 - d / linkDist) * 0.68
+                        ctx.setStrokeColor(NSColor(srgbRed: 0.96, green: 0.82, blue: 0.46, alpha: alpha).cgColor)
+                        ctx.setLineWidth(1.25)
+                        ctx.beginPath()
+                        ctx.move(to: CGPoint(x: a.x, y: a.y))
+                        ctx.addLine(to: CGPoint(x: b.x, y: b.y))
+                        ctx.strokePath()
+                    }
+                }
+            }
+            for nd in starsGraph {
+                if nd.major {
+                    let hr = nd.size * 1.9
+                    ctx.setStrokeColor(nd.color.withAlphaComponent(nd.life * 0.42).cgColor)
+                    ctx.setLineWidth(1.0)
+                    ctx.strokeEllipse(in: CGRect(x: nd.x - hr, y: nd.y - hr, width: hr * 2, height: hr * 2))
+                }
+                let starP = Particle(
+                    kind: .star, x: nd.x, y: nd.y, vx: 0, vy: 0,
+                    size: nd.size, rot: 0, vrot: 0, life: nd.life, decay: 0, color: nd.color
+                )
+                drawStar(ctx: ctx, p: starP)
+            }
+            ctx.restoreGState()
+        }
+
+        // 1.4 Draw Tarot Hexagram (六芒星) formations & Imperial Vermilion Red Stamps
+        for h in hexagrams {
+            let progress = 1.0 - h.life
+            let r = 16.0 + progress * 44.0
+            let violet = NSColor(srgbRed: 0.72, green: 0.48, blue: 1.0, alpha: h.life * 0.90).cgColor
+            let gold = NSColor(srgbRed: 1.0, green: 0.84, blue: 0.36, alpha: h.life * 0.92).cgColor
+            ctx.saveGState()
+            ctx.translateBy(x: h.x, y: h.y)
+            ctx.rotate(by: h.rot)
+            ctx.setStrokeColor(NSColor(srgbRed: 0.76, green: 0.56, blue: 1.0, alpha: h.life * 0.32).cgColor)
+            ctx.setLineWidth(5.0)
+            ctx.strokeEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+            ctx.setStrokeColor(violet)
+            ctx.setLineWidth(1.7)
+            ctx.strokeEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+            ctx.strokeEllipse(in: CGRect(x: -r * 0.48, y: -r * 0.48, width: r * 0.96, height: r * 0.96))
+            // Interlocking equilateral triangles (Hexagram)
+            ctx.setStrokeColor(gold)
+            ctx.setLineWidth(1.9)
+            for offset in [0.0, CGFloat.pi] {
+                ctx.beginPath()
+                for k in 0..<3 {
+                    let a = offset + CGFloat(k) * (2.0 * .pi / 3.0)
+                    let pt = CGPoint(x: cos(a) * r * 0.92, y: sin(a) * r * 0.92)
+                    if k == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+                }
+                ctx.closePath()
+                ctx.strokePath()
+            }
+            ctx.restoreGState()
+        }
+
+        for s in stamps {
+            // Crisp stamp punch-down scale in first ~0.12 life
+            let scale: CGFloat = s.life > 0.88 ? (1.0 + (s.life - 0.88) * 2.2) : 1.0
+            let alpha = min(1.0, s.life * 1.25)
+            let vermilion = NSColor(srgbRed: 0.86, green: 0.14, blue: 0.14, alpha: alpha)
+            let isLong = s.text.count >= 4
+            let w: CGFloat = isLong ? 82.0 : 62.0
+            let h: CGFloat = 36.0
+            ctx.saveGState()
+            ctx.translateBy(x: s.x, y: s.y)
+            ctx.rotate(by: s.angle)
+            ctx.scaleBy(x: scale, y: scale)
+            // Subtle warm paper backing tint so red stamp pops on dark & light screens
+            let outerRect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+            let innerRect = outerRect.insetBy(dx: 3.5, dy: 3.5)
+            let outerPath = CGPath(roundedRect: outerRect, cornerWidth: 5, cornerHeight: 5, transform: nil)
+            let innerPath = CGPath(roundedRect: innerRect, cornerWidth: 3, cornerHeight: 3, transform: nil)
+            ctx.addPath(outerPath)
+            ctx.setFillColor(NSColor(srgbRed: 1.0, green: 0.96, blue: 0.94, alpha: alpha * 0.82).cgColor)
+            ctx.fillPath()
+            ctx.addPath(outerPath)
+            ctx.setStrokeColor(vermilion.cgColor)
+            ctx.setLineWidth(2.8)
+            ctx.strokePath()
+            ctx.addPath(innerPath)
+            ctx.setLineWidth(1.1)
+            ctx.strokePath()
+
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.boldSystemFont(ofSize: isLong ? 14.5 : 16.0),
+                .foregroundColor: vermilion,
+            ]
+            let nsStr = NSString(string: s.text)
+            let tSize = nsStr.size(withAttributes: attrs)
+            nsStr.draw(at: NSPoint(x: -tSize.width / 2, y: -tSize.height / 2), withAttributes: attrs)
             ctx.restoreGState()
         }
 
@@ -768,6 +974,7 @@ final class MenuBarController: NSObject {
             ("matrix", "拖尾：🟩 黑客代码雨"),
             ("sword", "拖尾：⚔️ 青金剑气"),
             ("ink", "拖尾：🖌️ 水墨金箔"),
+            ("constellation", "拖尾：✨ 星座连线"),
         ]
         for (val, title) in trails {
             let item = NSMenuItem(title: title, action: #selector(selectTrail(_:)), keyEquivalent: "")
@@ -781,6 +988,8 @@ final class MenuBarController: NSObject {
 
         let clicks: [(String, String)] = [
             ("off", "点击特效：关闭"),
+            ("stamp", "点击特效：🟥 御批盖红章"),
+            ("tarot", "点击特效：🔮 塔罗六芒星阵"),
             ("firework", "点击特效：🎆 烟花"),
             ("ripple", "点击特效：💧 水波纹"),
             ("merit", "点击特效：🪵 功德+1 漂浮字"),

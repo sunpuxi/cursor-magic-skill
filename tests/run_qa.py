@@ -54,7 +54,7 @@ def run_test(name: str, fn: Callable[[], None]) -> None:
 # === 1. Preset Library & Image Processing ===
 
 def test_all_20_presets() -> None:
-    assert len(PRESETS) == 29, f"Expected 29 presets, got {len(PRESETS)}"
+    assert len(PRESETS) == 35, f"Expected 35 presets, got {len(PRESETS)}"
     ids = set()
     for p in PRESETS:
         assert p.id not in ids, f"Duplicate preset id: {p.id}"
@@ -208,7 +208,7 @@ def test_studio_api_and_fault_tolerance() -> None:
         # GET /api/state
         code, st = _http_req(url + "/api/state")
         assert code == 200 and isinstance(st, dict)
-        assert len(st["presets"]) == 29 and len(st["cursors"]) == 8
+        assert len(st["presets"]) == 35 and len(st["cursors"]) == 8
 
         # POST /api/generate (preset switch)
         code, res = _http_req(url + "/api/generate", json.dumps({"preset_id": "muyu", "name": "电子木鱼"}).encode())
@@ -251,8 +251,8 @@ def test_live_desktop_fx_lifecycle() -> None:
         r = subprocess.run(["pgrep", "-x", "macos_fx_bin"], capture_output=True, text=True)
         return len([x for x in r.stdout.strip().splitlines() if x.strip()])
 
-    # Rapidly switch FX 4 times (including Xianxia & cyber FX) -> must never accumulate >1 process
-    for trail, click_fx in [("sword", "bagua"), ("ink", "tribulation"), ("lightning", "target"), ("bubble", "ripple")]:
+    # Rapidly switch FX 4 times (including Office Stamp, Tarot, Xianxia & cyber FX) -> must never accumulate >1 process
+    for trail, click_fx in [("constellation", "tarot"), ("ink", "stamp"), ("sword", "bagua"), ("lightning", "target")]:
         subprocess.run(
             [sys.executable, str(SCRIPTS / "cursor_fx.py"), "start", "--trail", trail, "--click-fx", click_fx, "--background"],
             check=True,

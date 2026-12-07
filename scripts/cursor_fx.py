@@ -171,6 +171,9 @@ def _run_windows_overlay(
     ribbon: list[dict] = []
     ripples: list[dict] = []
     float_texts: list[dict] = []
+    const_nodes: list[dict] = []
+    stamps: list[dict] = []
+    hexagrams: list[dict] = []
 
     pt = POINT()
     user32.GetCursorPos(ctypes.byref(pt))
@@ -190,6 +193,10 @@ def _run_windows_overlay(
     fw_colors = ["#FF5C8A", "#FFD166", "#4CC9F0", "#A8E6CF", "#C77DFF", "#FF9F1C"]
     merit_phrases = ["功德 +1", "暴富 +1", "好运 +1", "摸鱼 +1", "开心 +1"]
     merit_colors = ["#FF942E", "#FF6194", "#2EC28F", "#7385FF"]
+    stamp_phrases = ["已 阅", "准 奏", "驳 回", "准予下班", "禁止蕉绿"]
+    tarot_phrases = ["✦ 水逆退散 ✦", "✦ 今日大吉 ✦", "✦ 好运暴击 ✦", "✦ 桃花 +1 ✦", "✦ 财运亨通 ✦", "✦ 万事顺遂 ✦"]
+    stamp_idx = 0
+    tarot_idx = 0
 
     def spawn_trail(x: float, y: float) -> None:
         if trail == "star":
@@ -258,9 +265,18 @@ def _run_windows_overlay(
                 "r": random.uniform(2.5, 4.5), "rot": 0.0, "vrot": 0.0,
                 "life": 1.0, "decay": 0.08, "color": random.choice(["#38D9FF", "#AE7BFF", "#FFFFFF"]),
             })
+        elif trail == "constellation":
+            const_nodes.append({
+                "x": x + random.uniform(-10, 10), "y": y + random.uniform(-10, 10),
+                "vx": random.uniform(-0.22, 0.22), "vy": random.uniform(-0.22, 0.22),
+                "r": random.uniform(3.5, 6.2), "life": 1.0,
+                "color": random.choice(["#FDE047", "#C084FC", "#F5F3FF"]),
+            })
+            if len(const_nodes) > 28:
+                del const_nodes[:-28]
 
     def spawn_click(x: float, y: float) -> None:
-        nonlocal merit_idx
+        nonlocal merit_idx, stamp_idx, tarot_idx
         if click_fx == "firework":
             for i in range(20):
                 a = (math.pi * 2 * i) / 20 + random.uniform(-0.2, 0.2)
@@ -289,6 +305,15 @@ def _run_windows_overlay(
         elif click_fx == "tribulation":
             ripples.append({"x": x, "y": y, "r": 6.0, "max_r": 54.0, "life": 1.0, "color": "#C084FC"})
             float_texts.append({"x": x, "y": y - 18, "text": random.choice(["修为 +100", "渡劫成功", "御剑飞升"]), "life": 1.0, "color": "#FBBF24", "size": 14})
+        elif click_fx == "stamp":
+            txt = stamp_phrases[stamp_idx % len(stamp_phrases)]
+            stamp_idx += 1
+            stamps.append({"x": x, "y": y, "text": txt, "life": 1.0})
+        elif click_fx == "tarot":
+            hexagrams.append({"x": x, "y": y, "life": 1.0, "rot": random.uniform(0, 1.0)})
+            fortune = tarot_phrases[tarot_idx % len(tarot_phrases)]
+            tarot_idx += 1
+            float_texts.append({"x": x, "y": y - 20, "text": fortune, "life": 1.0, "color": "#C084FC", "size": 13})
 
     def tick() -> None:
         nonlocal last_spawn_x, last_spawn_y, last_mouse_x, last_mouse_y
@@ -307,7 +332,7 @@ def _run_windows_overlay(
                 if len(ribbon) > 22:
                     del ribbon[:-22]
 
-        min_dist = 18.0 if trail in ("bubble", "coin") else 9.0
+        min_dist = 24.0 if trail == "constellation" else (18.0 if trail in ("bubble", "coin") else 9.0)
         if trail not in ("off", "ribbon") and math.hypot(mx - last_spawn_x, my - last_spawn_y) >= min_dist:
             spawn_trail(mx, my)
             last_spawn_x, last_spawn_y = mx, my
@@ -340,6 +365,52 @@ def _run_windows_overlay(
                 width=max(1.5, b["life"] * (11.0 if trail in ("sword", "ink") else 8.5)),
                 capstyle=tk.ROUND,
             )
+
+        # 1.2 Constellation graph, Tarot hexagrams & Red stamps
+        alive_cn = []
+        for nd in const_nodes:
+            nd["x"] += nd["vx"]
+            nd["y"] += nd["vy"]
+            nd["life"] -= 0.016
+            if nd["life"] > 0:
+                alive_cn.append(nd)
+        const_nodes[:] = alive_cn
+        for i in range(len(const_nodes)):
+            for j in range(i + 1, len(const_nodes)):
+                a, b = const_nodes[i], const_nodes[j]
+                if math.hypot(a["x"] - b["x"], a["y"] - b["y"]) < 96.0:
+                    canvas.create_line(a["x"], a["y"], b["x"], b["y"], fill="#FDE68A", width=1.2)
+        for nd in const_nodes:
+            r = nd["r"]
+            canvas.create_oval(nd["x"] - r, nd["y"] - r, nd["x"] + r, nd["y"] + r, fill=nd["color"], outline="")
+
+        alive_hx = []
+        for h in hexagrams:
+            h["life"] -= 0.022
+            h["rot"] -= 0.03
+            if h["life"] > 0:
+                r = 16.0 + (1.0 - h["life"]) * 42.0
+                canvas.create_oval(h["x"] - r, h["y"] - r, h["x"] + r, h["y"] + r, outline="#C084FC", width=1.6)
+                for off in (0.0, math.pi):
+                    pts = []
+                    for k in range(3):
+                        ang = h["rot"] + off + k * (2.0 * math.pi / 3.0)
+                        pts.extend([h["x"] + math.cos(ang) * r * 0.9, h["y"] + math.sin(ang) * r * 0.9])
+                    canvas.create_polygon(pts, fill="", outline="#FBBF24", width=1.8)
+                alive_hx.append(h)
+        hexagrams[:] = alive_hx
+
+        alive_st = []
+        for s in stamps:
+            s["life"] -= 0.018
+            if s["life"] > 0:
+                w = 80 if len(s["text"]) >= 4 else 60
+                h = 34
+                canvas.create_rectangle(s["x"] - w / 2, s["y"] - h / 2, s["x"] + w / 2, s["y"] + h / 2, fill="#FFF5F5", outline="#DC2626", width=2.6)
+                canvas.create_rectangle(s["x"] - w / 2 + 3, s["y"] - h / 2 + 3, s["x"] + w / 2 - 3, s["y"] + h / 2 - 3, outline="#DC2626", width=1.0)
+                canvas.create_text(s["x"], s["y"], text=s["text"], fill="#DC2626", font=("Microsoft YaHei UI", 13, "bold"))
+                alive_st.append(s)
+        stamps[:] = alive_st
 
         # 2. Ripples
         alive_ripples = []
@@ -458,13 +529,13 @@ def main() -> int:
         p.add_argument("--pet-size", type=int, default=52, help="Pet follower size in points/px (default: 52)")
         p.add_argument(
             "--trail",
-            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix", "sword", "ink"],
+            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix", "sword", "ink", "constellation"],
             default="off",
             help="Trail style (default: off)",
         )
         p.add_argument(
             "--click-fx",
-            choices=["off", "firework", "ripple", "merit", "target", "bagua", "tribulation"],
+            choices=["off", "firework", "ripple", "merit", "target", "bagua", "tribulation", "stamp", "tarot"],
             default="off",
             help="Click effect style (default: off)",
         )

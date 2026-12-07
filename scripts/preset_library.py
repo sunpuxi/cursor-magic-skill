@@ -612,7 +612,147 @@ def _draw_taiji(size: int = 256) -> Image.Image:
     return img
 
 
+# === 7. Office Meme / Imperial Approval (打工批阅) ===
+
+def _draw_imperial_seal(size: int = 256) -> Image.Image:
+    """Imperial jade-and-gold seal stamp with vermilion cinnabar ink pad base."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Vermilion cinnabar ink glow at bottom
+    d.rounded_rectangle((46, 174, 210, 224), radius=14, fill=(220, 38, 38, 255), outline=(127, 29, 29, 255), width=6)
+    # Jade-cream square seal block
+    d.rounded_rectangle((44, 114, 212, 194), radius=16, fill=(254, 243, 199, 255), outline=(161, 98, 7, 255), width=6)
+    # Decorative golden trim band
+    d.rectangle((50, 160, 206, 176), fill=(245, 158, 11, 255))
+    # Ornate golden knob handle on top
+    d.rounded_rectangle((96, 68, 160, 122), radius=18, fill=(251, 191, 36, 255), outline=(146, 64, 14, 255), width=6)
+    d.ellipse((86, 32, 170, 92), fill=(252, 211, 77, 255), outline=(146, 64, 14, 255), width=6)
+    # Inner jade jewel + red tassel loop
+    d.ellipse((114, 48, 142, 76), fill=(45, 212, 191, 255), outline=(15, 118, 110, 255), width=4)
+    d.arc((154, 68, 208, 122), start=-60, end=130, fill=(220, 38, 38, 255), width=7)
+    # Cute stern royal eyes on seal block
+    d.ellipse((96, 132, 110, 146), fill=(120, 53, 15, 255))
+    d.ellipse((146, 132, 160, 146), fill=(120, 53, 15, 255))
+    d.arc((118, 138, 138, 152), start=0, end=180, fill=(120, 53, 15, 255), width=4)
+    return img
+
+
+def _draw_retreat_drum(size: int = 256) -> Image.Image:
+    """Traditional crimson 'Retreat Drum' (退堂鼓) with wooden mallet."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Crimson barrel side
+    d.rounded_rectangle((42, 78, 206, 220), radius=46, fill=(220, 38, 38, 255), outline=(127, 29, 29, 255), width=6)
+    # Cream drumhead face (tilted oval feel)
+    d.ellipse((46, 52, 202, 184), fill=(254, 249, 231, 255), outline=(146, 64, 14, 255), width=6)
+    # Golden studs around rim
+    for sx in (68, 98, 128, 158, 184):
+        d.ellipse((sx - 6, 190, sx + 6, 202), fill=(251, 191, 36, 255), outline=(120, 53, 15, 255), width=2)
+    # Cute 'want to go home' face on drumhead
+    d.line([(86, 108), (108, 114)], fill=(92, 45, 22, 255), width=6)
+    d.line([(162, 108), (140, 114)], fill=(92, 45, 22, 255), width=6)
+    d.arc((112, 126, 136, 142), start=180, end=360, fill=(92, 45, 22, 255), width=4)
+    d.ellipse((74, 122, 94, 134), fill=(251, 113, 133, 175))
+    d.ellipse((154, 122, 174, 134), fill=(251, 113, 133, 175))
+    # Wooden drumstick striking from top-right
+    d.line([(164, 86), (226, 28)], fill=(146, 64, 14, 255), width=12)
+    d.ellipse((144, 70, 180, 106), fill=(251, 191, 36, 255), outline=(120, 53, 15, 255), width=5)
+    return img
+
+
+def _draw_green_banana(size: int = 256) -> Image.Image:
+    """'禁止蕉绿' (No Anxiety) fresh lime-green smiling banana with sprout."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Plump curved green-yellow banana body constructed with overlapping smooth shapes
+    pts = [
+        (68, 54), (104, 48), (124, 96), (154, 144), (206, 174),
+        (214, 204), (172, 220), (114, 204), (72, 160), (54, 102),
+    ]
+    d.polygon(pts, fill=(163, 230, 53, 255), outline=(63, 98, 18, 255), width=7)
+    # Inner sunny highlight curve
+    d.polygon([(84, 78), (104, 82), (132, 142), (176, 178), (152, 192), (98, 162)], fill=(217, 249, 157, 220))
+    # Cute fresh sprout leaves at stem top-left
+    d.polygon([(78, 52), (46, 28), (64, 62)], fill=(34, 197, 94, 255), outline=(20, 83, 45, 255), width=4)
+    d.polygon([(84, 50), (106, 22), (98, 56)], fill=(74, 222, 128, 255), outline=(20, 83, 45, 255), width=4)
+    # Brown banana tip at bottom-right
+    d.ellipse((196, 176, 220, 202), fill=(113, 63, 18, 255))
+    # Relaxed smiley face
+    d.ellipse((94, 126, 108, 140), fill=(42, 62, 14, 255))
+    d.ellipse((132, 146, 146, 160), fill=(42, 62, 14, 255))
+    d.arc((104, 142, 128, 160), start=10, end=190, fill=(42, 62, 14, 255), width=4)
+    return img
+
+
+# === 8. Tarot & Western Astrology / Magic (占星塔罗) ===
+
+def _draw_quill_pen(size: int = 256) -> Image.Image:
+    """Mystic twilight-violet feather quill pen with sharp golden nib at top-left."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Golden fountain nib pointing top-left (32, 32)
+    nib = [(32, 32), (82, 54), (92, 92), (54, 82)]
+    d.polygon(nib, fill=(251, 191, 36, 255), outline=(146, 64, 14, 255), width=5)
+    d.line([(34, 34), (72, 72)], fill=(120, 53, 15, 255), width=4)
+    # Feather plume body sweeping to bottom-right
+    plume_outer = [(82, 82), (144, 72), (206, 118), (228, 214), (178, 224), (116, 198), (72, 144)]
+    d.polygon(plume_outer, fill=(139, 92, 246, 255), outline=(76, 29, 149, 255), width=6)
+    plume_inner = [(94, 94), (148, 92), (198, 138), (212, 202), (142, 188), (92, 146)]
+    d.polygon(plume_inner, fill=(192, 132, 252, 255))
+    # Feather notches + golden rachis shaft
+    d.line([(76, 76), (222, 222)], fill=(253, 230, 138, 255), width=7)
+    # Tiny starlight sparkles on plume
+    for sx, sy in [(146, 118), (176, 152), (132, 162)]:
+        d.ellipse((sx - 4, sy - 4, sx + 4, sy + 4), fill=(255, 255, 255, 240))
+    return img
+
+
+def _draw_astrolabe(size: int = 256) -> Image.Image:
+    """Golden celestial astrolabe compass with crescent moon & top-left pointer needle."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx, cy = 138, 138
+    # Deep night-sky disc + golden engraved ring
+    d.ellipse((cx - 84, cy - 84, cx + 84, cy + 84), fill=(30, 27, 75, 255), outline=(251, 191, 36, 255), width=10)
+    d.ellipse((cx - 60, cy - 60, cx + 60, cy + 60), outline=(245, 158, 11, 220), width=4)
+    # Crescent moon inside astrolabe
+    d.ellipse((cx - 34, cy - 34, cx + 26, cy + 26), fill=(253, 230, 138, 255))
+    d.ellipse((cx - 18, cy - 40, cx + 36, cy + 16), fill=(30, 27, 75, 255))
+    # Sharp golden pointer needle extending to top-left (30, 30)
+    d.polygon([(28, 28), (154, 122), (122, 154)], fill=(252, 211, 77, 255), outline=(146, 64, 14, 255), width=5)
+    d.polygon([(28, 28), (138, 138), (122, 154)], fill=(245, 158, 11, 255))
+    # Centralviolet-cyan celestial jewel
+    d.ellipse((cx - 14, cy - 14, cx + 14, cy + 14), fill=(167, 139, 250, 255), outline=(255, 255, 255, 255), width=4)
+    return img
+
+
+def _draw_magic_broom(size: int = 256) -> Image.Image:
+    """Enchanted witch broomstick pointing top-left with starry lavender ribbon."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Mahogany wooden handle pointing to top-left (34, 34)
+    d.line([(36, 36), (152, 152)], fill=(120, 53, 15, 255), width=18)
+    d.line([(38, 38), (148, 148)], fill=(180, 83, 9, 255), width=7)
+    d.ellipse((28, 28, 48, 48), fill=(251, 191, 36, 255), outline=(120, 53, 15, 255), width=4)
+    # Golden broom bristles flaring out to bottom-right
+    bristle = [(136, 156), (156, 136), (232, 186), (218, 218), (186, 232)]
+    d.polygon(bristle, fill=(251, 191, 36, 255), outline=(161, 98, 7, 255), width=6)
+    for off in (-14, 0, 14):
+        d.line([(152, 152), (210 + off // 2, 210 - off // 2)], fill=(180, 83, 9, 200), width=4)
+    # Starry lavender binding ribbon
+    d.line([(132, 160), (160, 132)], fill=(192, 132, 252, 255), width=14)
+    return img
+
+
 PRESETS: List[PresetDef] = [
+    # Office Meme / Imperial Approval
+    PresetDef("imperial-seal", "御批玉玺", "office", "#EF4444", False, 4, _draw_imperial_seal),
+    PresetDef("retreat-drum", "退堂鼓", "office", "#F59E0B", False, 4, _draw_retreat_drum),
+    PresetDef("green-banana", "禁止蕉绿", "office", "#84CC16", False, 5, _draw_green_banana),
+    # Tarot & Astrology
+    PresetDef("astrolabe", "黄金星盘", "tarot", "#A78BFA", False, 3, _draw_astrolabe),
+    PresetDef("quill-pen", "占星羽笔", "tarot", "#C084FC", False, 3, _draw_quill_pen),
+    PresetDef("magic-broom", "魔法飞帚", "tarot", "#FBBF24", False, 4, _draw_magic_broom),
     # Xianxia / Cultivation
     PresetDef("flying-sword", "青莲飞剑", "xianxia", "#2DD4BF", False, 3, _draw_flying_sword),
     PresetDef("talisman", "镇魂符箓", "xianxia", "#F59E0B", False, 4, _draw_talisman),
