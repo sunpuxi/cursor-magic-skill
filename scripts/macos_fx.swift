@@ -42,7 +42,19 @@ func parseArgs() -> Config {
 }
 
 enum ParticleKind {
-    case star, sakura, spark, bubble, snow, coin
+    case star, sakura, spark, bubble, snow, coin, ember
+}
+
+struct LightningBolt {
+    var points: [CGPoint]
+    var life: CGFloat
+    var color: NSColor
+}
+
+struct TacticalLock {
+    var x: CGFloat
+    var y: CGFloat
+    var life: CGFloat
 }
 
 struct Particle {
@@ -91,6 +103,8 @@ final class FxOverlayView: NSView {
     var ribbon: [RibbonPoint] = []
     var ripples: [RippleWave] = []
     var floatTexts: [FloatText] = []
+    var bolts: [LightningBolt] = []
+    var locks: [TacticalLock] = []
 
     var mousePos: NSPoint = NSEvent.mouseLocation
     var lastSpawnPos: NSPoint = NSEvent.mouseLocation
@@ -198,6 +212,42 @@ final class FxOverlayView: NSView {
                 size: CGFloat.random(in: 7...10), rot: 0, vrot: 0.22, life: 1.0, decay: 0.020,
                 color: NSColor(srgbRed: 1.0, green: 0.80, blue: 0.16, alpha: 1)
             ))
+        case "ember":
+            let emberPalette: [NSColor] = [
+                NSColor(srgbRed: 1.0, green: 0.42, blue: 0.12, alpha: 1),
+                NSColor(srgbRed: 1.0, green: 0.68, blue: 0.18, alpha: 1),
+                NSColor(srgbRed: 1.0, green: 0.24, blue: 0.18, alpha: 1),
+            ]
+            for _ in 0..<2 {
+                particles.append(Particle(
+                    kind: .ember, x: p.x + CGFloat.random(in: -5...5), y: p.y + CGFloat.random(in: -5...5),
+                    vx: CGFloat.random(in: -1.4...1.4), vy: CGFloat.random(in: 0.6...2.2),
+                    size: CGFloat.random(in: 2.5...5.5), rot: 0, vrot: 0, life: 1.0, decay: 0.032,
+                    color: emberPalette.randomElement()!
+                ))
+            }
+        case "matrix":
+            let chars = ["0", "1", "0", "1", ">", "_"]
+            floatTexts.append(FloatText(
+                x: p.x + CGFloat.random(in: -8...8), y: p.y + CGFloat.random(in: -4...4),
+                text: chars.randomElement()!, life: 1.0,
+                color: NSColor(srgbRed: 0.18, green: 0.92, blue: 0.46, alpha: 1), fontSize: 13
+            ))
+        case "lightning":
+            // Jagged electric arc between lastSpawnPos and p
+            var pts: [CGPoint] = [lastSpawnPos]
+            let segs = 4
+            for k in 1..<segs {
+                let t = CGFloat(k) / CGFloat(segs)
+                let jx = lastSpawnPos.x + (p.x - lastSpawnPos.x) * t + CGFloat.random(in: -10...10)
+                let jy = lastSpawnPos.y + (p.y - lastSpawnPos.y) * t + CGFloat.random(in: -10...10)
+                pts.append(CGPoint(x: jx, y: jy))
+            }
+            pts.append(p)
+            let col = Bool.random()
+                ? NSColor(srgbRed: 0.22, green: 0.85, blue: 1.0, alpha: 1)
+                : NSColor(srgbRed: 0.68, green: 0.48, blue: 1.0, alpha: 1)
+            bolts.append(LightningBolt(points: pts, life: 1.0, color: col))
         default:
             break
         }
@@ -233,6 +283,12 @@ final class FxOverlayView: NSView {
             meritIdx += 1
             floatTexts.append(FloatText(
                 x: p.x - 22, y: p.y + 12, text: phrase, life: 1.0, color: color, fontSize: 16
+            ))
+        case "target":
+            locks.append(TacticalLock(x: p.x, y: p.y, life: 1.0))
+            ripples.append(RippleWave(
+                x: p.x, y: p.y, radius: 4, maxRadius: 38, life: 0.9,
+                color: NSColor(srgbRed: 0.13, green: 0.83, blue: 0.93, alpha: 1)
             ))
         default:
             break
@@ -283,6 +339,18 @@ final class FxOverlayView: NSView {
             return n.life > 0 ? n : nil
         }
 
+        // Update lightning bolts & tactical locks
+        bolts = bolts.compactMap { b in
+            var n = b
+            n.life -= 0.09
+            return n.life > 0 ? n : nil
+        }
+        locks = locks.compactMap { l in
+            var n = l
+            n.life -= 0.045
+            return n.life > 0 ? n : nil
+        }
+
         // Update particles
         var nextParticles: [Particle] = []
         nextParticles.reserveCapacity(particles.count)
@@ -300,6 +368,9 @@ final class FxOverlayView: NSView {
                 p.vx += sin(CGFloat(now) * 3.0 + p.size) * 0.03
             case .coin:
                 p.vy -= 0.16
+            case .ember:
+                p.vx *= 0.96
+                p.vy += 0.04
             case .star:
                 break
             }
@@ -328,12 +399,18 @@ final class FxOverlayView: NSView {
             }
         }
 
-        // Update floating texts (merit + Zzz)
+        // Update floating texts (merit + matrix + Zzz)
         floatTexts = floatTexts.compactMap { t in
             var n = t
-            n.y += (t.fontSize > 14 ? 0.95 : 0.55)
-            n.x += (t.fontSize > 14 ? 0.0 : 0.22)
-            n.life -= 0.018
+            let isMatrix = (t.text == "0" || t.text == "1" || t.text == ">" || t.text == "_")
+            if isMatrix {
+                n.y -= 1.35
+                n.life -= 0.028
+            } else {
+                n.y += (t.fontSize > 14 ? 0.95 : 0.55)
+                n.x += (t.fontSize > 14 ? 0.0 : 0.22)
+                n.life -= 0.018
+            }
             return n.life > 0 ? n : nil
         }
 
@@ -402,7 +479,42 @@ final class FxOverlayView: NSView {
             ctx.restoreGState()
         }
 
-        // 2. Draw click ripples
+        // 2. Draw click ripples & tactical locks & lightning bolts
+        for b in bolts where b.points.count >= 2 {
+            ctx.saveGState()
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            // Outer glow
+            ctx.setStrokeColor(b.color.withAlphaComponent(b.life * 0.45).cgColor)
+            ctx.setLineWidth(5.5)
+            ctx.addLines(between: b.points)
+            ctx.strokePath()
+            // Bright white-cyan core
+            ctx.setStrokeColor(NSColor.white.withAlphaComponent(b.life).cgColor)
+            ctx.setLineWidth(1.8)
+            ctx.addLines(between: b.points)
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+
+        for l in locks {
+            let s = 12.0 + l.life * 22.0 // contracts tightly onto click point
+            let arm: CGFloat = 9.0
+            ctx.saveGState()
+            ctx.setStrokeColor(NSColor(srgbRed: 1.0, green: 0.24, blue: 0.38, alpha: l.life).cgColor)
+            ctx.setLineWidth(2.4)
+            let corners: [(CGFloat, CGFloat)] = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+            for (sx, sy) in corners {
+                let cx = l.x + sx * s
+                let cy = l.y + sy * s
+                ctx.move(to: CGPoint(x: cx - sx * arm, y: cy))
+                ctx.addLine(to: CGPoint(x: cx, y: cy))
+                ctx.addLine(to: CGPoint(x: cx, y: cy - sy * arm))
+            }
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+
         for r in ripples {
             ctx.saveGState()
             ctx.setStrokeColor(r.color.withAlphaComponent(r.life * 0.85).cgColor)
@@ -451,7 +563,7 @@ final class FxOverlayView: NSView {
                 ctx.fillEllipse(in: rect)
                 ctx.strokeEllipse(in: rect)
                 ctx.restoreGState()
-            case .spark:
+            case .spark, .ember:
                 ctx.saveGState()
                 ctx.setAlpha(p.life)
                 ctx.setFillColor(p.color.cgColor)
@@ -516,6 +628,9 @@ final class MenuBarController: NSObject {
             ("bubble", "拖尾：🫧 肥皂泡"),
             ("snow", "拖尾：❄️ 飘落雪花"),
             ("coin", "拖尾：🪙 像素金币"),
+            ("lightning", "拖尾：⚡ 赛博闪电"),
+            ("ember", "拖尾：🔥 烈焰火星"),
+            ("matrix", "拖尾：🟩 黑客代码雨"),
         ]
         for (val, title) in trails {
             let item = NSMenuItem(title: title, action: #selector(selectTrail(_:)), keyEquivalent: "")
@@ -532,6 +647,7 @@ final class MenuBarController: NSObject {
             ("firework", "点击特效：🎆 烟花"),
             ("ripple", "点击特效：💧 水波纹"),
             ("merit", "点击特效：🪵 功德+1 漂浮字"),
+            ("target", "点击特效：🎯 战术锁定"),
         ]
         for (val, title) in clicks {
             let item = NSMenuItem(title: title, action: #selector(selectClick(_:)), keyEquivalent: "")

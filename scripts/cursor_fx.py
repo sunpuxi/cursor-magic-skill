@@ -236,6 +236,28 @@ def _run_windows_overlay(
                 "r": random.uniform(7.0, 9.5), "rot": 0.0, "vrot": 0.24,
                 "life": 1.0, "decay": 0.022, "color": "#FFCC29",
             })
+        elif trail == "ember":
+            for _ in range(2):
+                particles.append({
+                    "kind": "ember",
+                    "x": x + random.uniform(-5, 5), "y": y + random.uniform(-5, 5),
+                    "vx": random.uniform(-1.3, 1.3), "vy": random.uniform(-2.0, -0.6),
+                    "r": random.uniform(2.5, 5.2), "rot": 0.0, "vrot": 0.0,
+                    "life": 1.0, "decay": 0.032, "color": random.choice(["#FF6B1F", "#FFAD2E", "#FF3D2E"]),
+                })
+        elif trail == "matrix":
+            float_texts.append({
+                "x": x + random.uniform(-8, 8), "y": y,
+                "text": random.choice(["0", "1", "0", "1", ">", "_"]),
+                "life": 1.0, "color": "#2EEB75", "size": 12, "fall": True,
+            })
+        elif trail == "lightning":
+            particles.append({
+                "kind": "spark", "x": x + random.uniform(-8, 8), "y": y + random.uniform(-8, 8),
+                "vx": random.uniform(-2.2, 2.2), "vy": random.uniform(-2.2, 2.2),
+                "r": random.uniform(2.5, 4.5), "rot": 0.0, "vrot": 0.0,
+                "life": 1.0, "decay": 0.08, "color": random.choice(["#38D9FF", "#AE7BFF", "#FFFFFF"]),
+            })
 
     def spawn_click(x: float, y: float) -> None:
         nonlocal merit_idx
@@ -258,6 +280,9 @@ def _run_windows_overlay(
             color = merit_colors[merit_idx % len(merit_colors)]
             merit_idx += 1
             float_texts.append({"x": x, "y": y - 16, "text": phrase, "life": 1.0, "color": color, "size": 14})
+        elif click_fx == "target":
+            ripples.append({"x": x, "y": y, "r": 4.0, "max_r": 38.0, "life": 0.9, "color": "#22D3EE"})
+            ripples.append({"x": x, "y": y, "r": 2.0, "max_r": 22.0, "life": 0.9, "color": "#FF3B60"})
 
     def tick() -> None:
         nonlocal last_spawn_x, last_spawn_y, last_mouse_x, last_mouse_y
@@ -383,11 +408,15 @@ def _run_windows_overlay(
                 last_zzz_ts = now
                 float_texts.append({"x": pet_x + 18, "y": pet_y - 22, "text": "z", "life": 1.0, "color": "#FF6B9D", "size": 11})
 
-        # 5. Floating texts (功德+1 / Zzz)
+        # 5. Floating texts (功德+1 / Matrix / Zzz)
         alive_t = []
         for t in float_texts:
-            t["y"] -= 1.0 if t["size"] > 12 else 0.55
-            t["life"] -= 0.02
+            if t.get("fall"):
+                t["y"] += 1.5
+                t["life"] -= 0.03
+            else:
+                t["y"] -= 1.0 if t["size"] > 12 else 0.55
+                t["life"] -= 0.02
             if t["life"] > 0:
                 canvas.create_text(
                     t["x"], t["y"], text=t["text"], fill=t["color"],
@@ -417,13 +446,13 @@ def main() -> int:
         p.add_argument("--pet-size", type=int, default=52, help="Pet follower size in points/px (default: 52)")
         p.add_argument(
             "--trail",
-            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin"],
+            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix"],
             default="off",
             help="Trail style (default: off)",
         )
         p.add_argument(
             "--click-fx",
-            choices=["off", "firework", "ripple", "merit"],
+            choices=["off", "firework", "ripple", "merit", "target"],
             default="off",
             help="Click effect style (default: off)",
         )

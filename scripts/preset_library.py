@@ -437,7 +437,130 @@ def _draw_ingot(size: int = 256) -> Image.Image:
     return img
 
 
+# === 5. Cool / Cyber / Gaming (酷炫电竞) ===
+
+def _draw_lightsaber(size: int = 256) -> Image.Image:
+    """Cyber neon lightsaber pointing top-left."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Outer cyan glow blade
+    d.line([(40, 40), (168, 168)], fill=(34, 211, 238, 120), width=34)
+    d.line([(40, 40), (168, 168)], fill=(56, 189, 248, 220), width=20)
+    # White hot core
+    d.line([(40, 40), (166, 166)], fill=(245, 253, 255, 255), width=9)
+    # Metallic hilt (bottom-right)
+    d.line([(162, 162), (218, 218)], fill=(42, 48, 62, 255), width=26)
+    d.line([(166, 166), (214, 214)], fill=(148, 163, 184, 255), width=12)
+    # Emitter guard & power button
+    d.line([(152, 178), (178, 152)], fill=(226, 232, 240, 255), width=10)
+    d.ellipse((182, 182, 196, 196), fill=(255, 72, 102, 255))
+    return img
+
+
+def _draw_tactical_reticle(size: int = 256) -> Image.Image:
+    """FPS esports tactical crosshair reticle."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = size // 2
+    cyan = (34, 211, 238, 255)
+    dark = (15, 23, 42, 255)
+    # Outer dark halo ring + neon cyan segmented arcs
+    d.ellipse((34, 34, 222, 222), outline=dark, width=14)
+    for start in (15, 105, 195, 285):
+        d.arc((38, 38, 218, 218), start=start, end=start + 60, fill=cyan, width=8)
+    # 4 tactical ticks
+    for seg in [((c, 16), (c, 74)), ((c, 182), (c, 240)), ((16, c), (74, c)), ((182, c), (240, c))]:
+        d.line(seg, fill=dark, width=14)
+        d.line(seg, fill=cyan, width=6)
+    # Center red-dot sight
+    d.ellipse((c - 12, c - 12, c + 12, c + 12), fill=(255, 59, 92, 255), outline=(255, 255, 255, 255), width=3)
+    return img
+
+
+def _draw_mecha_arrow(size: int = 256) -> Image.Image:
+    """Black-and-gold angular mecha cursor for dark desk setups."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Sharp chamfered mecha chevron
+    outer = [(34, 26), (34, 216), (94, 168), (138, 228), (176, 208), (134, 148), (212, 140)]
+    d.polygon(outer, fill=(22, 24, 32, 255), outline=(245, 196, 81, 255), width=9)
+    # Gold geometric bevel accents
+    d.polygon([(52, 54), (52, 168), (94, 136)], fill=(54, 60, 78, 255))
+    d.polygon([(52, 54), (174, 128), (94, 136)], fill=(245, 196, 81, 255))
+    return img
+
+
+def _draw_hacker_term(size: int = 256) -> Image.Image:
+    """Matrix neon-green geek terminal >_ badge."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Sleek dark terminal plate
+    d.rounded_rectangle((28, 42, 228, 214), radius=32, fill=(14, 20, 18, 255), outline=(34, 197, 94, 255), width=8)
+    # Glowing '>' prompt
+    d.line([(66, 94), (118, 128), (66, 162)], fill=(74, 222, 128, 255), width=18, joint="curve")
+    # Blinking '_' block cursor
+    d.rounded_rectangle((134, 152, 194, 172), radius=5, fill=(74, 222, 128, 255))
+    return img
+
+
+def _draw_starfighter(size: int = 256) -> Image.Image:
+    """Sleek top-left pointing sci-fi starfighter."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Thruster flame (bottom-right)
+    d.polygon([(170, 170), (232, 232), (192, 148)], fill=(255, 120, 48, 255))
+    d.polygon([(176, 176), (218, 218), (190, 162)], fill=(255, 220, 92, 255))
+    # Delta wings
+    d.polygon([(40, 40), (208, 136), (160, 160), (136, 208)], fill=(38, 46, 66, 255), outline=(148, 163, 184, 255), width=6)
+    # Fuselage spine
+    d.polygon([(40, 40), (176, 144), (144, 176)], fill=(226, 232, 240, 255), outline=(30, 41, 59, 255), width=5)
+    # Glowing blue cockpit
+    d.ellipse((96, 96, 136, 136), fill=(56, 189, 248, 255), outline=(15, 23, 42, 255), width=4)
+    return img
+
+
+def _draw_diamond_sword(size: int = 256) -> Image.Image:
+    """Classic 8-bit pixel diamond sword pointing top-left."""
+    grid = [
+        "XX..........",
+        "XBX.........",
+        ".XBX........",
+        "..XBX.......",
+        "...XBX......",
+        "....XBX.....",
+        ".....XBX..G.",
+        "......XBXGG.",
+        ".......XGG..",
+        "......GGBG..",
+        ".....GG..GG.",
+        "..........G.",
+    ]
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cell = 17
+    ox = (size - 12 * cell) // 2
+    oy = (size - 12 * cell) // 2
+    colors = {
+        "X": (14, 116, 144, 255),
+        "B": (56, 232, 248, 255),
+        "G": (120, 74, 42, 255),
+    }
+    for r, row in enumerate(grid):
+        for c, ch in enumerate(row):
+            if ch in colors:
+                x0, y0 = ox + c * cell, oy + r * cell
+                d.rectangle((x0, y0, x0 + cell - 1, y0 + cell - 1), fill=colors[ch])
+    return img
+
+
 PRESETS: List[PresetDef] = [
+    # Cool / Cyber / Gaming
+    PresetDef("mecha-arrow", "黑金机甲", "cool", "#F5C451", False, 3, _draw_mecha_arrow),
+    PresetDef("lightsaber", "赛博光剑", "cool", "#22D3EE", False, 3, _draw_lightsaber),
+    PresetDef("tactical-reticle", "战术准星", "cool", "#22D3EE", False, 3, _draw_tactical_reticle),
+    PresetDef("hacker-term", "极客终端", "cool", "#22C55E", False, 3, _draw_hacker_term),
+    PresetDef("starfighter", "星际战机", "cool", "#38BDF8", False, 4, _draw_starfighter),
+    PresetDef("diamond-sword", "像素钻剑", "cool", "#22D3EE", True, 4, _draw_diamond_sword),
     # Pets
     PresetDef("orange-cat", "橘猫大王", "pets", "#FF6B9D", False, 5, _draw_orange_cat),
     PresetDef("shiba", "柴犬团子", "pets", "#FF9F1C", False, 5, _draw_shiba),
