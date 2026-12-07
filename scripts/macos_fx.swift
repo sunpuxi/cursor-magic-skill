@@ -57,6 +57,13 @@ struct TacticalLock {
     var life: CGFloat
 }
 
+struct BaguaFormation {
+    var x: CGFloat
+    var y: CGFloat
+    var life: CGFloat
+    var rot: CGFloat
+}
+
 struct Particle {
     var kind: ParticleKind
     var x: CGFloat
@@ -105,6 +112,9 @@ final class FxOverlayView: NSView {
     var floatTexts: [FloatText] = []
     var bolts: [LightningBolt] = []
     var locks: [TacticalLock] = []
+    var baguas: [BaguaFormation] = []
+    var xianxiaIdx: Int = 0
+    let xianxiaPhrases = ["修为 +100", "渡劫成功", "御剑飞升", "境界突破", "道心稳固"]
 
     var mousePos: NSPoint = NSEvent.mouseLocation
     var lastSpawnPos: NSPoint = NSEvent.mouseLocation
@@ -248,6 +258,27 @@ final class FxOverlayView: NSView {
                 ? NSColor(srgbRed: 0.22, green: 0.85, blue: 1.0, alpha: 1)
                 : NSColor(srgbRed: 0.68, green: 0.48, blue: 1.0, alpha: 1)
             bolts.append(LightningBolt(points: pts, life: 1.0, color: col))
+        case "sword":
+            // Cyan-gold spirit motes flying off the sword Qi slash
+            let swordCol = Bool.random()
+                ? NSColor(srgbRed: 0.20, green: 0.92, blue: 0.84, alpha: 1)
+                : NSColor(srgbRed: 1.0, green: 0.84, blue: 0.32, alpha: 1)
+            particles.append(Particle(
+                kind: .star, x: p.x + CGFloat.random(in: -6...6), y: p.y + CGFloat.random(in: -6...6),
+                vx: CGFloat.random(in: -1.4...1.4), vy: CGFloat.random(in: -1.4...1.4),
+                size: CGFloat.random(in: 2.5...5.5), rot: CGFloat.random(in: 0...(.pi)),
+                vrot: 0.16, life: 1.0, decay: 0.045, color: swordCol
+            ))
+        case "ink":
+            // Occasional shimmering gold-leaf flecks alongside the ink brush stroke
+            if Int.random(in: 0...2) == 0 {
+                particles.append(Particle(
+                    kind: .spark, x: p.x + CGFloat.random(in: -10...10), y: p.y + CGFloat.random(in: -10...10),
+                    vx: CGFloat.random(in: -0.6...0.6), vy: CGFloat.random(in: -0.9...0.4),
+                    size: CGFloat.random(in: 1.8...3.6), rot: 0, vrot: 0, life: 1.0, decay: 0.024,
+                    color: NSColor(srgbRed: 0.98, green: 0.78, blue: 0.26, alpha: 1)
+                ))
+            }
         default:
             break
         }
@@ -290,6 +321,47 @@ final class FxOverlayView: NSView {
                 x: p.x, y: p.y, radius: 4, maxRadius: 38, life: 0.9,
                 color: NSColor(srgbRed: 0.13, green: 0.83, blue: 0.93, alpha: 1)
             ))
+        case "bagua":
+            baguas.append(BaguaFormation(x: p.x, y: p.y, life: 1.0, rot: CGFloat.random(in: 0...(.pi / 4))))
+            ripples.append(RippleWave(
+                x: p.x, y: p.y, radius: 10, maxRadius: 72, life: 1.0,
+                color: NSColor(srgbRed: 0.98, green: 0.78, blue: 0.24, alpha: 1)
+            ))
+        case "tribulation":
+            // Dramatic jagged heavenly thunderbolt striking down from sky to click point
+            let startX = p.x + CGFloat.random(in: -28...28)
+            let startY = p.y + 185.0
+            var mainBolt: [CGPoint] = [CGPoint(x: startX, y: startY)]
+            let steps = 7
+            for k in 1..<steps {
+                let t = CGFloat(k) / CGFloat(steps)
+                let bx = startX + (p.x - startX) * t + CGFloat.random(in: -18...18)
+                let by = startY + (p.y - startY) * t
+                mainBolt.append(CGPoint(x: bx, y: by))
+            }
+            mainBolt.append(p)
+            bolts.append(LightningBolt(points: mainBolt, life: 1.25, color: NSColor(srgbRed: 0.72, green: 0.36, blue: 1.0, alpha: 1)))
+            // Side fork branch
+            let mid = mainBolt[3]
+            let forkEnd = CGPoint(x: mid.x + CGFloat.random(in: -48...48), y: mid.y - 52)
+            bolts.append(LightningBolt(points: [mid, CGPoint(x: (mid.x + forkEnd.x) / 2 + CGFloat.random(in: -10...10), y: (mid.y + forkEnd.y) / 2), forkEnd], life: 1.0, color: NSColor(srgbRed: 1.0, green: 0.84, blue: 0.32, alpha: 1)))
+            // Ground impact ring + golden-purple sparks
+            ripples.append(RippleWave(x: p.x, y: p.y, radius: 6, maxRadius: 56, life: 1.0, color: NSColor(srgbRed: 0.78, green: 0.46, blue: 1.0, alpha: 1)))
+            for i in 0..<14 {
+                let a = (CGFloat.pi * 2.0 * CGFloat(i)) / 14.0 + CGFloat.random(in: -0.2...0.2)
+                let sp = CGFloat.random(in: 2.0...5.5)
+                particles.append(Particle(
+                    kind: .spark, x: p.x, y: p.y, vx: cos(a) * sp, vy: sin(a) * sp,
+                    size: CGFloat.random(in: 2.2...4.6), rot: 0, vrot: 0, life: 1.0, decay: 0.032,
+                    color: i % 2 == 0 ? NSColor(srgbRed: 1.0, green: 0.85, blue: 0.35, alpha: 1) : NSColor(srgbRed: 0.74, green: 0.42, blue: 1.0, alpha: 1)
+                ))
+            }
+            let phrase = xianxiaPhrases[xianxiaIdx % xianxiaPhrases.count]
+            xianxiaIdx += 1
+            floatTexts.append(FloatText(
+                x: p.x - 28, y: p.y + 18, text: phrase, life: 1.0,
+                color: NSColor(srgbRed: 1.0, green: 0.78, blue: 0.22, alpha: 1), fontSize: 16
+            ))
         default:
             break
         }
@@ -305,10 +377,11 @@ final class FxOverlayView: NSView {
         if moved > 0.5 {
             mousePos = localMouse
             lastMoveTime = now
-            if config.trail == "ribbon" {
+            if config.trail == "ribbon" || config.trail == "sword" || config.trail == "ink" {
                 ribbonHue = (ribbonHue + 0.015).truncatingRemainder(dividingBy: 1.0)
                 ribbon.append(RibbonPoint(x: localMouse.x, y: localMouse.y, life: 1.0, hue: ribbonHue))
-                if ribbon.count > 26 { ribbon.removeFirst(ribbon.count - 26) }
+                let maxPts = (config.trail == "sword") ? 18 : 26
+                if ribbon.count > maxPts { ribbon.removeFirst(ribbon.count - maxPts) }
             }
         }
 
@@ -339,15 +412,21 @@ final class FxOverlayView: NSView {
             return n.life > 0 ? n : nil
         }
 
-        // Update lightning bolts & tactical locks
+        // Update lightning bolts, tactical locks & Bagua formations
         bolts = bolts.compactMap { b in
             var n = b
-            n.life -= 0.09
+            n.life -= 0.075
             return n.life > 0 ? n : nil
         }
         locks = locks.compactMap { l in
             var n = l
             n.life -= 0.045
+            return n.life > 0 ? n : nil
+        }
+        baguas = baguas.compactMap { g in
+            var n = g
+            n.life -= 0.022
+            n.rot += 0.032
             return n.life > 0 ? n : nil
         }
 
@@ -460,7 +539,7 @@ final class FxOverlayView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(dirtyRect)
 
-        // 1. Draw rainbow ribbon trail
+        // 1. Draw ribbon / sword Qi / calligraphy ink trails
         if ribbon.count >= 2 {
             ctx.saveGState()
             ctx.setLineCap(.round)
@@ -468,13 +547,69 @@ final class FxOverlayView: NSView {
             for i in 1..<ribbon.count {
                 let a = ribbon[i - 1]
                 let b = ribbon[i]
-                let col = NSColor(hue: b.hue, saturation: 0.78, brightness: 1.0, alpha: b.life * 0.85)
-                ctx.setStrokeColor(col.cgColor)
-                ctx.setLineWidth(max(1.5, b.life * 9.0))
-                ctx.beginPath()
-                ctx.move(to: CGPoint(x: a.x, y: a.y))
-                ctx.addLine(to: CGPoint(x: b.x, y: b.y))
+                if config.trail == "sword" {
+                    // Outer jade-cyan glow + razor-sharp white core
+                    ctx.setStrokeColor(NSColor(srgbRed: 0.16, green: 0.88, blue: 0.80, alpha: b.life * 0.50).cgColor)
+                    ctx.setLineWidth(max(2.0, b.life * 15.0))
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                    ctx.setStrokeColor(NSColor(srgbRed: 0.94, green: 1.0, blue: 0.98, alpha: b.life * 0.95).cgColor)
+                    ctx.setLineWidth(max(1.0, b.life * 4.5))
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                } else if config.trail == "ink" {
+                    // Sumi-e ink brush stroke with golden edge shimmer
+                    ctx.setStrokeColor(NSColor(srgbRed: 0.08, green: 0.09, blue: 0.12, alpha: b.life * 0.72).cgColor)
+                    ctx.setLineWidth(max(2.0, b.life * 13.0))
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                } else {
+                    let col = NSColor(hue: b.hue, saturation: 0.78, brightness: 1.0, alpha: b.life * 0.85)
+                    ctx.setStrokeColor(col.cgColor)
+                    ctx.setLineWidth(max(1.5, b.life * 9.0))
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                }
+            }
+            ctx.restoreGState()
+        }
+
+        // 1.5 Draw rotating golden Bagua magic formations
+        for g in baguas {
+            let progress = 1.0 - g.life
+            let r = 18.0 + progress * 44.0
+            let gold = NSColor(srgbRed: 0.99, green: 0.78, blue: 0.22, alpha: g.life * 0.92).cgColor
+            let softGold = NSColor(srgbRed: 1.0, green: 0.88, blue: 0.48, alpha: g.life * 0.35).cgColor
+            ctx.saveGState()
+            ctx.translateBy(x: g.x, y: g.y)
+            ctx.rotate(by: g.rot)
+            // Outer & inner glowing rune rings
+            ctx.setStrokeColor(softGold); ctx.setLineWidth(5.0)
+            ctx.strokeEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+            ctx.setStrokeColor(gold); ctx.setLineWidth(1.8)
+            ctx.strokeEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+            ctx.strokeEllipse(in: CGRect(x: -r * 0.56, y: -r * 0.56, width: r * 1.12, height: r * 1.12))
+            // Octagon frame
+            let octR = r * 0.86
+            ctx.beginPath()
+            for i in 0..<8 {
+                let a = CGFloat(i) * .pi / 4.0 + .pi / 8.0
+                let pt = CGPoint(x: cos(a) * octR, y: sin(a) * octR)
+                if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+            }
+            ctx.closePath(); ctx.strokePath()
+            // 8 Trigram bar markers around the ring
+            for i in 0..<8 {
+                ctx.saveGState()
+                ctx.rotate(by: CGFloat(i) * .pi / 4.0)
+                for bar in 0..<3 {
+                    let y = r * (0.64 + CGFloat(bar) * 0.08)
+                    let halfW = r * 0.14
+                    if (i + bar) % 2 == 0 {
+                        ctx.move(to: CGPoint(x: -halfW, y: y)); ctx.addLine(to: CGPoint(x: halfW, y: y))
+                    } else {
+                        ctx.move(to: CGPoint(x: -halfW, y: y)); ctx.addLine(to: CGPoint(x: -2.0, y: y))
+                        ctx.move(to: CGPoint(x: 2.0, y: y)); ctx.addLine(to: CGPoint(x: halfW, y: y))
+                    }
+                }
                 ctx.strokePath()
+                ctx.restoreGState()
             }
             ctx.restoreGState()
         }
@@ -631,6 +766,8 @@ final class MenuBarController: NSObject {
             ("lightning", "拖尾：⚡ 赛博闪电"),
             ("ember", "拖尾：🔥 烈焰火星"),
             ("matrix", "拖尾：🟩 黑客代码雨"),
+            ("sword", "拖尾：⚔️ 青金剑气"),
+            ("ink", "拖尾：🖌️ 水墨金箔"),
         ]
         for (val, title) in trails {
             let item = NSMenuItem(title: title, action: #selector(selectTrail(_:)), keyEquivalent: "")
@@ -648,6 +785,8 @@ final class MenuBarController: NSObject {
             ("ripple", "点击特效：💧 水波纹"),
             ("merit", "点击特效：🪵 功德+1 漂浮字"),
             ("target", "点击特效：🎯 战术锁定"),
+            ("bagua", "点击特效：☯️ 金色八卦法阵"),
+            ("tribulation", "点击特效：⛈️ 九天雷劫"),
         ]
         for (val, title) in clicks {
             let item = NSMenuItem(title: title, action: #selector(selectClick(_:)), keyEquivalent: "")

@@ -504,12 +504,12 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
     <div class="vibes">
       <span class="vibe-label">一键氛围：</span>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="sword">🗡️ 剑修飞升</button>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="thunder">⛈️ 渡劫道友</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="cyber">⚡ 赛博极客</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="esports">🎯 战术电竞</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="muyu">🪵 功德打工人</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="sakura">🌸 樱花物语</button>
-      <button class="vibe-pill" data-cursor-role="link" data-vibe="wand">🌈 星光魔法</button>
-      <button class="vibe-pill" data-cursor-role="link" data-vibe="capy">🐾 摸鱼萌宠</button>
     </div>
 
     <div class="top-actions">
@@ -525,13 +525,14 @@ STUDIO_HTML = r"""<!DOCTYPE html>
     <!-- Left Sidebar -->
     <aside class="panel">
       <div class="seg-tabs">
-        <button id="tabLib" class="active" data-cursor-role="link">🎨 精选库 (26)</button>
+        <button id="tabLib" class="active" data-cursor-role="link">🎨 精选库 (29)</button>
         <button id="tabUpload" data-cursor-role="link">📷 传图制作</button>
       </div>
 
       <div id="paneLib" style="display:flex;flex-direction:column;gap:10px;flex:1;">
         <div class="cat-strip" id="catTabs">
           <button class="cat-pill active" data-cat="all">全部</button>
+          <button class="cat-pill" data-cat="xianxia">🗡️ 修仙</button>
           <button class="cat-pill" data-cat="cool">⚡ 酷炫</button>
           <button class="cat-pill" data-cat="pets">🐾 萌宠</button>
           <button class="cat-pill" data-cat="food">☕ 美食</button>
@@ -611,6 +612,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <span class="prop-label">鼠标拖尾</span>
         <div class="chip-group" id="trailSeg">
           <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="sword">⚔️ 剑气</button>
+          <button class="fx-chip" data-val="ink">🖌️ 水墨</button>
           <button class="fx-chip" data-val="lightning">⚡ 闪电</button>
           <button class="fx-chip" data-val="ember">🔥 火星</button>
           <button class="fx-chip" data-val="matrix">🟩 代码雨</button>
@@ -627,6 +630,8 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <span class="prop-label">点击特效</span>
         <div class="chip-group" id="clickSeg">
           <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="bagua">☯️ 八卦阵</button>
+          <button class="fx-chip" data-val="tribulation">⛈️ 天雷劫</button>
           <button class="fx-chip" data-val="target">🎯 战术锁定</button>
           <button class="fx-chip" data-val="firework">🎆 烟花</button>
           <button class="fx-chip" data-val="ripple">💧 水波纹</button>
@@ -679,12 +684,12 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
 <script>
 const VIBE_PRESETS = {
-  cyber:   { preset: 'mecha-arrow',      trail: 'lightning', click_fx: 'target',   pet: false, label: '⚡ 赛博极客' },
-  esports: { preset: 'tactical-reticle', trail: 'ember',     click_fx: 'target',   pet: false, label: '🎯 战术电竞' },
-  muyu:    { preset: 'muyu',             trail: 'off',       click_fx: 'merit',    pet: false, label: '🪵 功德打工人' },
-  sakura:  { preset: 'sakura',           trail: 'sakura',    click_fx: 'off',      pet: false, label: '🌸 樱花物语' },
-  wand:    { preset: 'magic-wand',       trail: 'ribbon',    click_fx: 'firework', pet: false, label: '🌈 星光魔法' },
-  capy:    { preset: 'capybara',         trail: 'off',       click_fx: 'ripple',   pet: true,  label: '🐾 摸鱼萌宠' },
+  sword:   { preset: 'flying-sword',     trail: 'sword',     click_fx: 'bagua',       pet: false, label: '🗡️ 剑修飞升' },
+  thunder: { preset: 'talisman',         trail: 'ink',       click_fx: 'tribulation', pet: false, label: '⛈️ 渡劫道友' },
+  cyber:   { preset: 'mecha-arrow',      trail: 'lightning', click_fx: 'target',      pet: false, label: '⚡ 赛博极客' },
+  esports: { preset: 'tactical-reticle', trail: 'ember',     click_fx: 'target',      pet: false, label: '🎯 战术电竞' },
+  muyu:    { preset: 'muyu',             trail: 'off',       click_fx: 'merit',       pet: false, label: '🪵 功德打工人' },
+  sakura:  { preset: 'sakura',           trail: 'sakura',    click_fx: 'off',         pet: false, label: '🌸 樱花物语' },
 };
 
 let state = null;

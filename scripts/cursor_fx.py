@@ -283,6 +283,12 @@ def _run_windows_overlay(
         elif click_fx == "target":
             ripples.append({"x": x, "y": y, "r": 4.0, "max_r": 38.0, "life": 0.9, "color": "#22D3EE"})
             ripples.append({"x": x, "y": y, "r": 2.0, "max_r": 22.0, "life": 0.9, "color": "#FF3B60"})
+        elif click_fx == "bagua":
+            ripples.append({"x": x, "y": y, "r": 12.0, "max_r": 62.0, "life": 1.0, "color": "#FBBF24"})
+            ripples.append({"x": x, "y": y, "r": 6.0, "max_r": 38.0, "life": 1.0, "color": "#FDE68A"})
+        elif click_fx == "tribulation":
+            ripples.append({"x": x, "y": y, "r": 6.0, "max_r": 54.0, "life": 1.0, "color": "#C084FC"})
+            float_texts.append({"x": x, "y": y - 18, "text": random.choice(["修为 +100", "渡劫成功", "御剑飞升"]), "life": 1.0, "color": "#FBBF24", "size": 14})
 
     def tick() -> None:
         nonlocal last_spawn_x, last_spawn_y, last_mouse_x, last_mouse_y
@@ -295,11 +301,11 @@ def _run_windows_overlay(
         if math.hypot(mx - last_mouse_x, my - last_mouse_y) > 0.6:
             last_mouse_x, last_mouse_y = mx, my
             last_move_ts = now
-            if trail == "ribbon":
+            if trail in ("ribbon", "sword", "ink"):
                 ribbon_hue = (ribbon_hue + 0.018) % 1.0
                 ribbon.append({"x": mx, "y": my, "life": 1.0, "hue": ribbon_hue})
-                if len(ribbon) > 24:
-                    del ribbon[:-24]
+                if len(ribbon) > 22:
+                    del ribbon[:-22]
 
         min_dist = 18.0 if trail in ("bubble", "coin") else 9.0
         if trail not in ("off", "ribbon") and math.hypot(mx - last_spawn_x, my - last_spawn_y) >= min_dist:
@@ -322,10 +328,16 @@ def _run_windows_overlay(
         ribbon[:] = alive_ribbon
         for i in range(1, len(ribbon)):
             a, b = ribbon[i - 1], ribbon[i]
+            if trail == "sword":
+                col = "#2DD4BF"
+            elif trail == "ink":
+                col = "#1E222D"
+            else:
+                col = _hsv_hex(b["hue"])
             canvas.create_line(
                 a["x"], a["y"], b["x"], b["y"],
-                fill=_hsv_hex(b["hue"]),
-                width=max(1.5, b["life"] * 8.5),
+                fill=col,
+                width=max(1.5, b["life"] * (11.0 if trail in ("sword", "ink") else 8.5)),
                 capstyle=tk.ROUND,
             )
 
@@ -446,13 +458,13 @@ def main() -> int:
         p.add_argument("--pet-size", type=int, default=52, help="Pet follower size in points/px (default: 52)")
         p.add_argument(
             "--trail",
-            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix"],
+            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix", "sword", "ink"],
             default="off",
             help="Trail style (default: off)",
         )
         p.add_argument(
             "--click-fx",
-            choices=["off", "firework", "ripple", "merit", "target"],
+            choices=["off", "firework", "ripple", "merit", "target", "bagua", "tribulation"],
             default="off",
             help="Click effect style (default: off)",
         )

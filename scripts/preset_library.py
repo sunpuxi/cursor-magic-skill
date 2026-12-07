@@ -553,7 +553,70 @@ def _draw_diamond_sword(size: int = 256) -> Image.Image:
     return img
 
 
+# === 6. Xianxia / Cultivation (国风修仙) ===
+
+def _draw_flying_sword(size: int = 256) -> Image.Image:
+    """Jade-cyan Xianxia flying sword with golden crossguard pointing top-left."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Soft cyan spirit aura behind blade
+    d.polygon([(26, 26), (76, 44), (178, 146), (146, 178), (44, 76)], fill=(45, 212, 191, 95))
+    # Jade sword blade
+    d.polygon([(34, 34), (72, 50), (168, 146), (146, 168), (50, 72)], fill=(94, 234, 212, 255), outline=(15, 118, 110, 255), width=6)
+    # Bright central spine ridge
+    d.line([(42, 42), (154, 154)], fill=(240, 253, 250, 255), width=6)
+    # Golden lotus crossguard
+    d.line([(134, 186), (186, 134)], fill=(217, 119, 6, 255), width=22)
+    d.line([(138, 182), (182, 138)], fill=(252, 211, 77, 255), width=12)
+    # Hilt & golden pommel
+    d.line([(164, 164), (210, 210)], fill=(120, 53, 15, 255), width=18)
+    d.ellipse((196, 196, 226, 226), fill=(251, 191, 36, 255), outline=(146, 64, 14, 255), width=5)
+    # Crimson sword tassel
+    d.line([(212, 216), (232, 238)], fill=(239, 68, 68, 255), width=8)
+    return img
+
+
+def _draw_talisman(size: int = 256) -> Image.Image:
+    """Imperial yellow Taoist talisman paper with vermilion cinnabar runes."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Paper rectangle slightly tilted feel via clean vertical scroll
+    d.rounded_rectangle((68, 24, 188, 232), radius=14, fill=(253, 224, 71, 255), outline=(180, 83, 9, 255), width=7)
+    d.rounded_rectangle((80, 36, 176, 220), radius=8, outline=(220, 38, 38, 220), width=4)
+    red = (220, 38, 38, 255)
+    # Classic 3-check top crown rune
+    d.line([(98, 56), (112, 74), (128, 52), (144, 74), (158, 56)], fill=red, width=8, joint="curve")
+    # Vertical spine & mystic zig-zag strokes
+    d.line([(128, 72), (128, 198)], fill=red, width=8)
+    d.line([(98, 102), (158, 102)], fill=red, width=7)
+    d.line([(104, 128), (152, 144), (104, 162), (154, 178)], fill=red, width=7, joint="curve")
+    d.ellipse((116, 188, 140, 208), outline=red, width=6)
+    return img
+
+
+def _draw_taiji(size: int = 256) -> Image.Image:
+    """Ink black-and-white Taiji Yin-Yang spirit seal with golden rim."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Golden spirit rim
+    d.ellipse((24, 24, 232, 232), fill=(251, 191, 36, 255), outline=(146, 64, 14, 255), width=6)
+    # Outer circle white + right half black
+    d.ellipse((38, 38, 218, 218), fill=(252, 252, 250, 255), outline=(24, 24, 30, 255), width=5)
+    d.pieslice((38, 38, 218, 218), start=-90, end=90, fill=(24, 26, 34, 255))
+    # S-curve circles
+    d.ellipse((83, 38, 173, 128), fill=(252, 252, 250, 255))
+    d.ellipse((83, 128, 173, 218), fill=(24, 26, 34, 255))
+    # Yin-Yang eyes
+    d.ellipse((114, 69, 142, 97), fill=(24, 26, 34, 255))
+    d.ellipse((114, 159, 142, 187), fill=(252, 252, 250, 255))
+    return img
+
+
 PRESETS: List[PresetDef] = [
+    # Xianxia / Cultivation
+    PresetDef("flying-sword", "青莲飞剑", "xianxia", "#2DD4BF", False, 3, _draw_flying_sword),
+    PresetDef("talisman", "镇魂符箓", "xianxia", "#F59E0B", False, 4, _draw_talisman),
+    PresetDef("taiji", "太极灵印", "xianxia", "#FBBF24", False, 3, _draw_taiji),
     # Cool / Cyber / Gaming
     PresetDef("mecha-arrow", "黑金机甲", "cool", "#F5C451", False, 3, _draw_mecha_arrow),
     PresetDef("lightsaber", "赛博光剑", "cool", "#22D3EE", False, 3, _draw_lightsaber),
