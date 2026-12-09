@@ -2,11 +2,9 @@
 
 ![Cursor Magic Studio Showcase](assets/showcase_banner.png)
 
-### 🎬 实时特效预览（动态演示）
+### 🎬 六宫格实时特效全景预览
 
-| 🟥 批阅奏折（水墨 + 盖红章） | 🗡️ 剑修飞升（剑气 + 八卦天雷） | 🔮 占星塔罗（星座连线 + 六芒星） |
-| :---: | :---: | :---: |
-| ![批阅奏折](assets/fx_approval.gif) | ![修仙打斗](assets/fx_xianxia.gif) | ![占星塔罗](assets/fx_tarot.gif) |
+![Cursor Magic 6-Panel Bento FX Showcase](assets/showcase_bento.gif)
 
 一个开箱即用的 **本地可视化鼠标指针工作台** + **AI Agent Skill**（兼容 Claude Code / Cursor / Antigravity / OpenClaw）。
 **无需安装 Mousecape，无需手动进控制面板**——下载双击就能在浏览器里挑素材、开特效，一键应用到 **macOS & Windows** 全系统，随时一键恢复默认！
