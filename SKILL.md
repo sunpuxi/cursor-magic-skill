@@ -1,90 +1,44 @@
 ---
 name: custom-cursor
-description: Turn any photo, pet picture, avatar, or AI-generated illustration into a full custom mouse cursor pack for Windows (.cur/.ani/.inf) and macOS Mousecape (.cape), complete with an interactive HTML preview playground and one-click OS install/restore. Use when the user asks to make a custom mouse cursor, turn an image into a cursor, create animated pointers, or restore default system cursors.
+description: Launch a local Custom Cursor Studio with 44 curated cursor presets, 60fps global desktop trails and click effects, and zero-third-party-app one-click apply/restore for macOS and Windows. Use when the user asks to customize their mouse cursor, apply themed pointer packs, toggle desktop mouse trails or click effects, or restore default system cursors.
 ---
 
-# Custom Cursor Maker Skill
+# Custom Cursor Magic Skill
 
-Turn any user-provided image (or AI-generated character) into a polished, multi-state custom mouse cursor pack for **Windows** (`.cur`, `.ani`, `install.inf`) and **macOS** (`.cape` for Mousecape), plus a live browser **preview playground** (`preview.html`) and **one-click apply/restore**.
+Customize system mouse cursors and full-desktop 60fps effects on **macOS** and **Windows** using 44 built-in curated presets, one-click vibe themes, a local Web Studio, and native OS apply/restore (zero third-party apps required).
 
 ## When to Use
 
-- User uploads or points to an image (pet photo, avatar, sticker, logo) and wants it turned into a mouse cursor or full cursor theme.
-- User asks to generate a themed custom cursor pack (e.g., pixel-art cat, hand-drawn Shiba Inu, minimalist icon) from a text prompt.
-- User wants to preview, install, or restore their system mouse cursors.
+- User wants to open the visual Custom Cursor Studio to browse presets, tweak sticker outlines/colors, and preview all 8 cursor states.
+- User wants to apply a themed custom cursor pack or toggle global desktop mouse trails, click effects, or pet follower.
+- User wants to restore their default system mouse cursors and stop all desktop effects.
 
 ## Workflow
 
 ### Recommended: Launch the Local Web Studio (Zero CLI for the User)
 
-When the user wants a visual interface to upload images, customize styles, toggle desktop effects (star/sakura trail, pet follower, click fireworks), and apply/restore system cursors with one click:
+When the user wants a visual interface to browse the 44 built-in cursor presets, switch vibe themes, toggle desktop effects (trails, click FX, pet follower), and apply/restore system cursors with one click:
 
 ```bash
 uv run scripts/studio_server.py
 ```
 
-This starts a local control panel at `http://127.0.0.1:8765` and opens it in the user's browser. All generation, global desktop FX toggles, and OS install/restore actions happen via buttons in the browser.
+This starts a local control panel at `http://127.0.0.1:8765` and opens it in the user's browser. All preset selection, style fine-tuning, global desktop FX toggles, and OS install/restore actions happen via buttons in the browser.
 
-### Alternative: Direct Headless / Chat-Driven Generation
+### Alternative: Direct CLI Commands
 
-### Step 1: Gather or Prepare the Source Image(s)
-
-- **Case A — User provided an image**: Use that image directly as `--input`.
-  - If the user also asks to **stylize** it (e.g., "turn my cat photo into pixel art / chibi sticker / crayon style") or generate **distinct poses** per state (e.g., paw reaching out for `link`, sleeping for `busy`), and you have an image generation/editing tool available, generate clean square images on a **solid light background** (or transparent background), then pass them via `--input` and `--state-image role=path`.
-  - If no image generation tool is available (or user wants the original photo directly), pass `--input` directly—the local script handles background removal, sticker border, drop shadow, and all 8 cursor states offline.
-- **Case B — User gave a text description only (no image)**:
-  - If you have an image generation tool, generate a crisp, centered cute icon/mascot on a solid white background, then feed it into `make_cursor.py`.
-  - Otherwise, ask the user for an image path or run `examples/generate_demo.py` to test the pipeline.
-
-### Step 2: Build the Cursor Pack
-
-Run `scripts/make_cursor.py` from this skill directory. Prefer `uv run` (auto-installs `pillow` with zero setup); fall back to `python3` if `pillow` is already installed.
-
-```bash
-uv run scripts/make_cursor.py \
-  --input "/path/to/pet.png" \
-  --name "My Cute Cat" \
-  --out "./output/my-cute-cat" \
-  --open-preview
-```
-
-#### Useful Options
-
-| Flag | Default | Purpose |
-|---|---|---|
-| `--remove-bg` | `auto` | `auto` (keeps existing alpha, uses `rembg` if installed, else border flood-fill), `rembg`, `flood`, or `none` |
-| `--bg-tolerance` | `38` | Color tolerance for flood-fill background removal (increase to `55` for slightly uneven solid backgrounds) |
-| `--outline` | `5` | White sticker outline width in px (`0` disables outline) |
-| `--outline-color` | `#FFFFFF` | Sticker outline hex color |
-| `--accent-color` | `#FF6B9D` | Accent color for link sparkles & loading spinners |
-| `--with-tip` | off | Add a mini pointer arrow tip at `(0, 0)` (off by default for a pure mascot look) |
-| `--pixel-art` | off | Convert the subject into retro pixel-art style |
-| `--hotspot` | `auto` | `auto`, `top-left`, `center`, or `x,y` |
-| `--state-image` | none | Override a specific role with its own image (repeatable): `normal`, `link`, `busy`, `working`, `text`, `unavailable`, `precision`, `move` |
-| `--platform` | `all` | `all`, `windows`, `macos`, or `auto` |
-| `--open-preview` | off | Automatically open `preview.html` in the user's browser |
-
-> **Tip for real-world photos with busy backgrounds**: If `flood` leaves background artifacts and `rembg` is not installed, suggest running with `uv run --with pillow --with rembg --with onnxruntime scripts/make_cursor.py --remove-bg rembg ...` or removing the background first.
-
-### Step 3: Let the User Preview Before Installing
-
-Always show the user the generated `preview.html` path (or open it with `--open-preview`) so they can test:
-- Click accuracy (hotspot alignment)
-- Light mode vs. dark mode contrast
-- Animated `busy` & `working` states
-
-### Step 4: Apply to System (Only When User Confirms)
+#### 1. Apply a Built-in Preset Pack to the System (Only When User Confirms)
 
 Never overwrite the user's OS cursors without explicit confirmation. Once confirmed:
 
 ```bash
-python3 scripts/install_cursor.py apply --pack-dir "./output/my-cute-cat"
+python3 scripts/install_cursor.py apply --pack-dir "./output/<slug>"
 ```
 
-- **Windows**: Automatically backs up the user's original registry cursor settings to `~/.custom-cursor-skill/windows_backup.json`, copies `.cur`/`.ani` to `%LOCALAPPDATA%\CustomCursors\`, updates `HKCU\Control Panel\Cursors`, and refreshes cursors immediately (no admin or logout required). Users can also right-click `windows/install.inf` → **Install**.
-- **macOS**: Copies the `.cape` file into Mousecape's library and opens it in Mousecape. If Mousecape is not installed, guide the user to install it via `brew install --cask mousecape` (macOS does not natively support third-party system cursors without Mousecape).
+- **macOS**: Uses the built-in native Swift CoreGraphics engine (**no Mousecape required**) and installs a lightweight `~/Library/LaunchAgents/com.cursormagic.apply.plist` so custom cursors persist across reboots.
+- **Windows**: Automatically backs up the user's original registry cursor settings to `.runtime/windows_backup.json`, copies `.cur`/`.ani` to `%LOCALAPPDATA%\CustomCursors\`, updates `HKCU\Control Panel\Cursors`, and refreshes cursors immediately (no admin or logout required). Users can also right-click `windows/install.inf` → **Install**.
 
-### Step 5: Launch Real-Time Desktop Effects (Optional, Mix & Match)
+#### 2. Launch Real-Time Desktop Effects (Optional, Mix & Match)
 
 Ask the user which effects they want—do **not** enable all of them at once unless requested. Each effect is independently toggleable (and on macOS, users can toggle them live anytime from the `✨` menu bar icon):
 
@@ -102,7 +56,7 @@ python3 scripts/cursor_fx.py start --pack-dir "./output/my-cute-cat" --trail sta
 python3 scripts/cursor_fx.py stop
 ```
 
-### Step 6: Restore Default Cursors Anytime
+#### 3. Restore Default Cursors Anytime
 
 If the user asks to revert back to their original system cursor:
 

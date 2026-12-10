@@ -305,18 +305,13 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   }
 
   /* Left Sidebar */
-  .seg-tabs {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-    background: var(--surface); border: 1px solid var(--border);
-    padding: 4px; border-radius: 12px;
+  .lib-header {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 800; color: var(--text); padding: 2px 2px 0;
   }
-  .seg-tabs button {
-    border: none; background: transparent; color: var(--muted);
-    padding: 7px 8px; border-radius: 9px; font-size: 12px; font-weight: 700;
-    transition: all 0.14s;
-  }
-  .seg-tabs button.active {
-    background: var(--card); color: var(--text); box-shadow: var(--shadow-sm);
+  .lib-count {
+    font-size: 11px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); padding: 2px 8px; border-radius: 999px;
   }
 
   .cat-strip { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -328,7 +323,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
   .preset-grid {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-    max-height: 410px; overflow-y: auto; padding-right: 2px;
+    max-height: 440px; overflow-y: auto; padding-right: 2px;
   }
   .preset-card {
     border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
@@ -341,13 +336,6 @@ STUDIO_HTML = r"""<!DOCTYPE html>
   .preset-card img { width: 42px; height: 42px; object-fit: contain; pointer-events: none; }
   .preset-card span { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-  .dropzone {
-    border: 2px dashed var(--border); border-radius: 14px; padding: 22px 12px;
-    text-align: center; background: var(--surface); position: relative; transition: border-color 0.15s;
-  }
-  .dropzone:hover { border-color: var(--accent); }
-  .dropzone img { width: 68px; height: 68px; object-fit: contain; margin-bottom: 6px; border-radius: 10px; }
-  .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .input-text {
     width: 100%; padding: 9px 11px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px;
@@ -504,6 +492,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
     <div class="vibes">
       <span class="vibe-label">一键氛围：</span>
+      <button class="vibe-pill" data-cursor-role="link" data-vibe="minimal">◻️ 极简桌面</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="approval">🟥 批阅奏折</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="astro">🔮 占星塔罗</button>
       <button class="vibe-pill" data-cursor-role="link" data-vibe="sword">🗡️ 剑修飞升</button>
@@ -524,14 +513,15 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
     <!-- Left Sidebar -->
     <aside class="panel">
-      <div class="seg-tabs">
-        <button id="tabLib" class="active" data-cursor-role="link">🎨 精选库 (35)</button>
-        <button id="tabUpload" data-cursor-role="link">📷 传图制作</button>
+      <div class="lib-header">
+        <span>🎨 精选指针库</span>
+        <span class="lib-count" id="libCount">44 套</span>
       </div>
 
       <div id="paneLib" style="display:flex;flex-direction:column;gap:10px;flex:1;">
         <div class="cat-strip" id="catTabs">
           <button class="cat-pill active" data-cat="all">全部</button>
+          <button class="cat-pill" data-cat="minimal">◻️ 极简</button>
           <button class="cat-pill" data-cat="office">🏢 批阅</button>
           <button class="cat-pill" data-cat="tarot">🔮 占星</button>
           <button class="cat-pill" data-cat="xianxia">🗡️ 修仙</button>
@@ -542,17 +532,6 @@ STUDIO_HTML = r"""<!DOCTYPE html>
           <button class="cat-pill" data-cat="season">🎄 节日</button>
         </div>
         <div class="preset-grid" id="presetGrid"></div>
-      </div>
-
-      <div id="paneUpload" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-        <div class="dropzone" data-cursor-role="link">
-          <img id="thumbImg" src="" alt="preview" />
-          <div style="font-size:12px;font-weight:700;">点击或拖入宠物照 / 头像</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:3px;">自动去底 · 生成全套 8 状态</div>
-          <input type="file" id="fileInput" accept="image/*" />
-        </div>
-        <input class="input-text" id="packName" data-cursor-role="text" value="橘猫大王" placeholder="给你的指针起个名字" />
-        <button class="btn-cta" style="width:100%;" data-cursor-role="link" id="genBtn">✨ 生成专属指针</button>
       </div>
 
       <div class="panel-footer">
@@ -614,6 +593,9 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <span class="prop-label">鼠标拖尾</span>
         <div class="chip-group" id="trailSeg">
           <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="hairline">✒️ 细线笔迹</button>
+          <button class="fx-chip" data-val="dots">⚪ 微点残影</button>
+          <button class="fx-chip" data-val="halo">🌫️ 柔雾微光</button>
           <button class="fx-chip" data-val="constellation">✨ 星座连线</button>
           <button class="fx-chip" data-val="sword">⚔️ 剑气</button>
           <button class="fx-chip" data-val="ink">🖌️ 水墨</button>
@@ -633,6 +615,9 @@ STUDIO_HTML = r"""<!DOCTYPE html>
         <span class="prop-label">点击特效</span>
         <div class="chip-group" id="clickSeg">
           <button class="fx-chip active" data-val="off">关</button>
+          <button class="fx-chip" data-val="ring">⭕ 清脆细环</button>
+          <button class="fx-chip" data-val="ticks">➕ 四向短芒</button>
+          <button class="fx-chip" data-val="pulse">🔘 呼吸轻点</button>
           <button class="fx-chip" data-val="stamp">🟥 盖红章</button>
           <button class="fx-chip" data-val="tarot">🔮 塔罗星阵</button>
           <button class="fx-chip" data-val="bagua">☯️ 八卦阵</button>
@@ -689,6 +674,7 @@ STUDIO_HTML = r"""<!DOCTYPE html>
 
 <script>
 const VIBE_PRESETS = {
+  minimal: { preset: 'minimal-outline',  trail: 'hairline',      click_fx: 'ring',        pet: false, label: '◻️ 极简桌面' },
   approval:{ preset: 'imperial-seal',    trail: 'ink',           click_fx: 'stamp',       pet: false, label: '🟥 批阅奏折' },
   astro:   { preset: 'astrolabe',        trail: 'constellation', click_fx: 'tarot',       pet: false, label: '🔮 占星塔罗' },
   sword:   { preset: 'flying-sword',     trail: 'sword',         click_fx: 'bagua',       pet: false, label: '🗡️ 剑修飞升' },
@@ -698,7 +684,6 @@ const VIBE_PRESETS = {
 };
 
 let state = null;
-let uploadedBase64 = null;
 let animTimers = [];
 let selectedTrail = 'off';
 let selectedClickFx = 'off';
@@ -751,11 +736,8 @@ function applyPreviewCursors(cursors) {
 
 function renderState(s) {
   state = s;
-  if (s.pet_uri && !uploadedBase64) {
-    document.getElementById('thumbImg').src = s.pet_uri;
-  }
-  document.getElementById('packName').value = s.pack_name || 'Custom Cursor';
   document.getElementById('curPackLabel').textContent = s.pack_name || 'Custom Cursor';
+  document.getElementById('libCount').textContent = `${(s.presets || []).length} 套`;
 
   const os = s.system?.os || '';
   document.getElementById('osBadge').textContent = os === 'darwin' ? 'macOS 原生直换' : (os === 'windows' ? 'Windows 原生直换' : os);
@@ -802,9 +784,8 @@ function renderState(s) {
 
 async function regenerateCurrent() {
   const res = await api('/api/generate', {
-    image_base64: uploadedBase64,
-    preset_id: uploadedBase64 ? '' : (state?.active_preset || 'orange-cat'),
-    name: document.getElementById('packName').value.trim() || 'Custom Cursor',
+    preset_id: state?.active_preset || 'orange-cat',
+    name: state?.pack_name || 'Custom Cursor',
     outline: Number(document.getElementById('outlineRange').value),
     pixel_art: document.getElementById('pixelArt').checked,
     with_tip: document.getElementById('withTip').checked,
@@ -814,8 +795,6 @@ async function regenerateCurrent() {
 }
 
 async function selectPreset(p) {
-  uploadedBase64 = null;
-  document.getElementById('packName').value = p.name;
   document.getElementById('outlineRange').value = p.outline;
   document.getElementById('outlineVal').textContent = p.outline;
   document.getElementById('pixelArt').checked = !!p.pixel_art;
@@ -841,20 +820,6 @@ async function pushFxUpdate(silent = false) {
   if (res.state) renderState(res.state);
   if (!silent) showToast(res.message || (enabled ? '已更新全桌面特效' : '已关闭桌面特效'));
 }
-
-// Left sidebar tabs
-document.getElementById('tabLib').addEventListener('click', () => {
-  document.getElementById('paneLib').classList.remove('hidden');
-  document.getElementById('paneUpload').classList.add('hidden');
-  document.getElementById('tabLib').classList.add('active');
-  document.getElementById('tabUpload').classList.remove('active');
-});
-document.getElementById('tabUpload').addEventListener('click', () => {
-  document.getElementById('paneLib').classList.add('hidden');
-  document.getElementById('paneUpload').classList.remove('hidden');
-  document.getElementById('tabUpload').classList.add('active');
-  document.getElementById('tabLib').classList.remove('active');
-});
 
 // Category filter tabs
 document.querySelectorAll('#catTabs button').forEach((btn) => {
@@ -933,24 +898,6 @@ document.querySelectorAll('#swatchBar .swatch').forEach((s) => {
   });
 });
 
-// Upload & generate
-document.getElementById('fileInput').addEventListener('change', (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    uploadedBase64 = reader.result;
-    document.getElementById('thumbImg').src = uploadedBase64;
-    const baseName = file.name.replace(/\.[^.]+$/, '');
-    if (baseName) document.getElementById('packName').value = baseName;
-  };
-  reader.readAsDataURL(file);
-});
-document.getElementById('genBtn').addEventListener('click', async () => {
-  await regenerateCurrent();
-  showToast('✨ 专属指针已生成！');
-});
-
 // Global OS actions
 document.getElementById('applyOsBtn').addEventListener('click', async () => {
   const res = await api('/api/install', {});
@@ -1024,22 +971,15 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if self.path == "/api/generate":
             try:
-                b64 = body.get("image_base64")
                 preset_id = str(body.get("preset_id") or "").strip()
-                if b64:
-                    if "," in b64:
-                        b64 = b64.split(",", 1)[1]
-                    img = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGBA")
-                    preset_id = ""
-                elif preset_id in PRESETS_BY_ID:
-                    img = PRESETS_BY_ID[preset_id].render(256)
-                else:
+                if preset_id not in PRESETS_BY_ID:
                     preset_id = "orange-cat"
-                    img = PRESETS_BY_ID[preset_id].render(256)
+                preset = PRESETS_BY_ID[preset_id]
+                img = preset.render(256)
 
                 snap = STUDIO.generate_from_image(
                     img,
-                    name=str(body.get("name") or "Custom Cursor"),
+                    name=str(body.get("name") or preset.name),
                     pixel_art=bool(body.get("pixel_art", False)),
                     outline=int(body.get("outline", 5)),
                     outline_color=str(body.get("outline_color") or "#FFFFFF"),

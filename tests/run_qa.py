@@ -54,7 +54,7 @@ def run_test(name: str, fn: Callable[[], None]) -> None:
 # === 1. Preset Library & Image Processing ===
 
 def test_all_20_presets() -> None:
-    assert len(PRESETS) == 35, f"Expected 35 presets, got {len(PRESETS)}"
+    assert len(PRESETS) == 44, f"Expected 44 presets, got {len(PRESETS)}"
     ids = set()
     for p in PRESETS:
         assert p.id not in ids, f"Duplicate preset id: {p.id}"
@@ -208,30 +208,27 @@ def test_studio_api_and_fault_tolerance() -> None:
         # GET /api/state
         code, st = _http_req(url + "/api/state")
         assert code == 200 and isinstance(st, dict)
-        assert len(st["presets"]) == 35 and len(st["cursors"]) == 8
+        assert len(st["presets"]) == 44 and len(st["cursors"]) == 8
 
         # POST /api/generate (preset switch)
         code, res = _http_req(url + "/api/generate", json.dumps({"preset_id": "muyu", "name": "电子木鱼"}).encode())
         assert code == 200 and res.get("ok") is True and res["state"]["active_preset"] == "muyu"
 
-        # POST /api/generate (base64 upload)
-        buf = io.BytesIO()
-        Image.new("RGBA", (64, 64), (120, 200, 255, 255)).save(buf, format="PNG")
-        b64 = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-        code, res = _http_req(url + "/api/generate", json.dumps({"image_base64": b64, "name": "UploadTest"}).encode())
-        assert code == 200 and res.get("ok") is True and res["state"]["pack_name"] == "UploadTest"
+        # POST /api/generate (unknown preset safely falls back to orange-cat)
+        code, res = _http_req(url + "/api/generate", json.dumps({"preset_id": "non-existent"}).encode())
+        assert code == 200 and res.get("ok") is True and res["state"]["active_preset"] == "orange-cat"
 
         # Fault tolerance: malformed JSON -> 400, server survives
         code, _ = _http_req(url + "/api/generate", b"{not valid json")
         assert code == 400
 
-        # Fault tolerance: corrupted base64 image -> 500 error JSON, server survives
-        code, err_res = _http_req(url + "/api/generate", json.dumps({"image_base64": "data:image/png;base64,AAAA"}).encode())
+        # Fault tolerance: invalid outline param -> 500 error JSON, server survives
+        code, err_res = _http_req(url + "/api/generate", json.dumps({"preset_id": "muyu", "outline": "bad"}).encode())
         assert code == 500 and "error" in err_res
 
         # Verify server is still healthy after errors
         code, st2 = _http_req(url + "/api/state")
-        assert code == 200 and st2["pack_name"] == "UploadTest"
+        assert code == 200 and st2["active_preset"] == "orange-cat"
     finally:
         proc.terminate()
         try:
