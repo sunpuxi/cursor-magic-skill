@@ -1,4 +1,4 @@
-"""Built-in procedural cute mascot & icon library (20 themed cursors across 4 categories)."""
+"""Built-in procedural mascot, icon & minimalist cursor library (44 themed cursors across 9 categories)."""
 
 from __future__ import annotations
 
@@ -744,7 +744,224 @@ def _draw_magic_broom(size: int = 256) -> Image.Image:
     return img
 
 
+# === 9. Minimalist (极简简约) ===
+
+def _new_hi_canvas(size: int = 256, scale: int = 4):
+    """Create a supersampled RGBA canvas for crisp anti-aliased vector shapes."""
+    hi = size * scale
+    img = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    k = hi / 256.0
+
+    def pt(x: float, y: float):
+        return (x * k, y * k)
+
+    def pts(coords):
+        return [(x * k, y * k) for x, y in coords]
+
+    def box(x0: float, y0: float, x1: float, y1: float):
+        return (x0 * k, y0 * k, x1 * k, y1 * k)
+
+    def w(px: float) -> int:
+        return max(1, int(round(px * k)))
+
+    return img, d, pt, pts, box, w
+
+
+def _finish_hi(img: Image.Image, size: int) -> Image.Image:
+    return img.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def _draw_minimal_outline(size: int = 256) -> Image.Image:
+    """Ultra-clean hollow hairline arrow with dual-contrast edge for light & dark themes."""
+    img, d, _, pts, _, w = _new_hi_canvas(size)
+    arrow = [(42, 26), (42, 214), (96, 162), (140, 226), (168, 210), (126, 146), (206, 138)]
+    closed = arrow + [arrow[0]]
+    # Subtle translucent frosted core
+    d.polygon(pts(arrow), fill=(255, 255, 255, 42))
+    # Crisp white outer halo (extends outward for dark-mode legibility)
+    d.line(pts(closed), fill=(255, 255, 255, 240), width=w(15), joint="curve")
+    # Razor-sharp charcoal hairline stroke
+    d.line(pts(closed), fill=(24, 24, 27, 255), width=w(7), joint="curve")
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_ring(size: int = 256) -> Image.Image:
+    """iPadOS-inspired floating translucent ring with precision center dot."""
+    img, d, _, _, box, w = _new_hi_canvas(size)
+    # Soft frosted disc
+    d.ellipse(box(38, 38, 218, 218), fill=(148, 163, 184, 58))
+    # Dual-contrast outer ring (subtle dark shadow rim + clean white inner ring)
+    d.ellipse(box(38, 38, 218, 218), outline=(15, 23, 42, 165), width=w(11))
+    d.ellipse(box(44, 44, 212, 212), outline=(255, 255, 255, 240), width=w(6))
+    # Precision center dot with crisp halo
+    d.ellipse(box(112, 112, 144, 144), fill=(255, 255, 255, 245))
+    d.ellipse(box(117, 117, 139, 139), fill=(15, 23, 42, 255))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_bauhaus(size: int = 256) -> Image.Image:
+    """Swiss/Bauhaus geometric matte-white triangle with vermilion red accent dot."""
+    img, d, _, pts, box, w = _new_hi_canvas(size)
+    tri = [(34, 28), (54, 214), (212, 108)]
+    # Clean matte-white geometric wedge + crisp charcoal edge
+    d.polygon(pts(tri), fill=(250, 250, 250, 255), outline=(24, 24, 27, 255), width=w(10))
+    # Subtle light-gray geometric fold on lower-right half
+    d.polygon(pts([(44, 42), (108, 174), (196, 112)]), fill=(238, 238, 240, 255))
+    d.polygon(pts(tri), outline=(24, 24, 27, 255), width=w(10))
+    # Iconic Bauhaus vermilion circle nestled in the negative space
+    d.ellipse(box(144, 152, 212, 220), fill=(225, 29, 72, 255), outline=(24, 24, 27, 255), width=w(8))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_obsidian(size: int = 256) -> Image.Image:
+    """Matte obsidian faceted arrow with cool-silver hairline rim."""
+    img, d, _, pts, _, w = _new_hi_canvas(size)
+    outer = [(38, 24), (38, 214), (96, 162), (138, 228), (170, 210), (128, 144), (208, 136)]
+    left_facet = [(44, 38), (44, 200), (96, 152), (120, 140)]
+    right_facet = [(44, 38), (194, 132), (120, 140)]
+    # Base fill
+    d.polygon(pts(outer), fill=(17, 24, 39, 255))
+    # Faceted shading (matte obsidian left, brushed charcoal right)
+    d.polygon(pts(left_facet), fill=(24, 24, 27, 255))
+    d.polygon(pts(right_facet), fill=(52, 56, 66, 255))
+    # Subtle center ridge highlight
+    d.line(pts([(44, 38), (120, 140)]), fill=(148, 163, 184, 140), width=w(3))
+    # Crisp cool-silver outer border for dark-mode clarity
+    d.polygon(pts(outer), outline=(226, 232, 240, 245), width=w(7))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_titanium(size: int = 256) -> Image.Image:
+    """Industrial satin titanium pointer with crisp metallic bevels."""
+    img, d, _, pts, _, w = _new_hi_canvas(size)
+    outer = [(38, 24), (38, 214), (96, 162), (138, 228), (170, 210), (128, 144), (208, 136)]
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).polygon(pts(outer), fill=255)
+    metal = Image.new("RGBA", img.size, (203, 213, 225, 255))
+    md = ImageDraw.Draw(metal)
+    # Smooth pixel-by-pixel satin titanium vertical sheen
+    hi = img.size[1]
+    for py in range(hi):
+        t = py / max(1, hi - 1)
+        r = int(241 - 56 * t)
+        g = int(245 - 52 * t)
+        b = int(249 - 44 * t)
+        md.line([(0, py), (hi, py)], fill=(r, g, b, 255), width=1)
+    # Two-facet metallic light split + crisp center specular ridge
+    md.polygon(pts([(38, 24), (208, 136), (124, 144)]), fill=(166, 178, 194, 140))
+    md.line(pts([(42, 32), (196, 132)]), fill=(255, 255, 255, 220), width=w(5))
+    md.line(pts([(42, 32), (124, 144)]), fill=(255, 255, 255, 190), width=w(4))
+    img.paste(metal, (0, 0), mask)
+    # Refined gunmetal edge
+    d.polygon(pts(outer), outline=(71, 85, 105, 255), width=w(7))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_morandi(size: int = 256) -> Image.Image:
+    """Soft low-saturation Morandi mist-blue & oat-cream rounded arrow."""
+    img, d, _, pts, box, w = _new_hi_canvas(size)
+    poly = [(50, 40), (58, 198), (114, 154), (196, 130)]
+    closed = poly + [poly[0], poly[1]]
+    stroke = (88, 102, 114, 255)
+    mist_blue = (146, 172, 188, 255)
+    oat_cream = (245, 240, 232, 255)
+
+    # Smooth rounded outer border using wide curved-joint contour
+    d.line(pts(closed), fill=stroke, width=w(26), joint="curve")
+    d.polygon(pts(poly), fill=stroke)
+    # Smooth rounded inner mist-blue body
+    d.line(pts(closed), fill=mist_blue, width=w(14), joint="curve")
+    d.polygon(pts(poly), fill=mist_blue)
+    # Warm oat-cream upper-right facet composited cleanly inside inner mask
+    inner_mask = Image.new("L", img.size, 0)
+    md = ImageDraw.Draw(inner_mask)
+    md.line(pts(closed), fill=255, width=w(14), joint="curve")
+    md.polygon(pts(poly), fill=255)
+    facet_mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(facet_mask).polygon(pts([(20, 10), (230, 126), (114, 154)]), fill=255)
+    # Intersect facet_mask with inner_mask
+    from PIL import ImageChops
+    clip_mask = ImageChops.darker(inner_mask, facet_mask)
+    cream_layer = Image.new("RGBA", img.size, oat_cream)
+    img.paste(cream_layer, (0, 0), clip_mask)
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_origami(size: int = 256) -> Image.Image:
+    """Airy minimalist folded paper plane pointing top-left."""
+    img, d, _, pts, _, w = _new_hi_canvas(size)
+    tip = (30, 30)
+    upper_wing = [tip, (224, 96), (132, 132)]
+    inner_fold = [tip, (132, 132), (104, 168)]
+    lower_wing = [tip, (104, 168), (94, 224), (132, 132)]
+    # Crisp 3-facet paper shading
+    d.polygon(pts(upper_wing), fill=(255, 255, 255, 255))
+    d.polygon(pts(lower_wing), fill=(226, 232, 240, 255))
+    d.polygon(pts(inner_fold), fill=(148, 163, 184, 255))
+    # Clean graphite fold lines & outer outline
+    edge = (51, 65, 85, 255)
+    d.polygon(pts([tip, (224, 96), (132, 132), (94, 224)]), outline=edge, width=w(7))
+    d.line(pts([tip, (132, 132)]), fill=edge, width=w(5))
+    d.line(pts([tip, (104, 168)]), fill=edge, width=w(4))
+    d.line(pts([(104, 168), (132, 132)]), fill=edge, width=w(4))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_crosshair(size: int = 256) -> Image.Image:
+    """Designer's precision hairline crosshair with open center gap."""
+    img, d, _, pts, box, w = _new_hi_canvas(size)
+    c = 128
+    segs = [
+        [(c, 26), (c, 92)],
+        [(c, 164), (c, 230)],
+        [(26, c), (92, c)],
+        [(164, c), (230, c)],
+    ]
+    # Soft white backing halo for dark-theme visibility
+    for seg in segs:
+        d.line(pts(seg), fill=(255, 255, 255, 235), width=w(16))
+    # Ultra-crisp charcoal arms
+    for seg in segs:
+        d.line(pts(seg), fill=(24, 24, 27, 255), width=w(7))
+    # Subtle micro center dot (sky-blue accent with white halo)
+    d.ellipse(box(c - 11, c - 11, c + 11, c + 11), fill=(255, 255, 255, 240))
+    d.ellipse(box(c - 6, c - 6, c + 6, c + 6), fill=(14, 165, 233, 255))
+    return _finish_hi(img, size)
+
+
+def _draw_minimal_nib(size: int = 256) -> Image.Image:
+    """Minimalist architectural fountain pen nib pointing top-left."""
+    img, d, _, pts, box, w = _new_hi_canvas(size)
+    # Symmetrical nib along the 45-degree diagonal from (30, 30) to (186, 186)
+    nib_poly = [(30, 30), (144, 62), (178, 134), (134, 178), (62, 144)]
+    left_half = [(30, 30), (62, 144), (134, 178), (156, 156)]
+    right_half = [(30, 30), (144, 62), (178, 134), (156, 156)]
+    ink = (30, 41, 59, 255)
+    # Two-tone ivory / cool-silver nib faces
+    d.polygon(pts(left_half), fill=(248, 250, 252, 255))
+    d.polygon(pts(right_half), fill=(226, 232, 240, 255))
+    d.polygon(pts(nib_poly), outline=ink, width=w(8))
+    # Classic ink slit & breather hole
+    d.line(pts([(34, 34), (112, 112)]), fill=ink, width=w(6))
+    d.ellipse(box(102, 102, 126, 126), fill=ink)
+    # Minimalist dark collar band at base
+    collar = [(132, 180), (180, 132), (214, 166), (166, 214)]
+    d.polygon(pts(collar), fill=ink, outline=(255, 255, 255, 220), width=w(4))
+    return _finish_hi(img, size)
+
+
 PRESETS: List[PresetDef] = [
+    # Minimalist
+    PresetDef("minimal-outline", "极细空心", "minimal", "#18181B", False, 0, _draw_minimal_outline),
+    PresetDef("minimal-ring", "悬浮圆环", "minimal", "#64748B", False, 0, _draw_minimal_ring),
+    PresetDef("minimal-bauhaus", "包豪斯三角", "minimal", "#E11D48", False, 2, _draw_minimal_bauhaus),
+    PresetDef("minimal-obsidian", "哑光黑曜石", "minimal", "#334155", False, 2, _draw_minimal_obsidian),
+    PresetDef("minimal-titanium", "拉丝钛金属", "minimal", "#94A3B8", False, 2, _draw_minimal_titanium),
+    PresetDef("minimal-morandi", "莫兰迪奶油", "minimal", "#7C98AB", False, 2, _draw_minimal_morandi),
+    PresetDef("minimal-origami", "极简折纸", "minimal", "#3B82F6", False, 2, _draw_minimal_origami),
+    PresetDef("minimal-crosshair", "细线十字", "minimal", "#0EA5E9", False, 0, _draw_minimal_crosshair),
+    PresetDef("minimal-nib", "极简钢笔", "minimal", "#1E293B", False, 2, _draw_minimal_nib),
     # Office Meme / Imperial Approval
     PresetDef("imperial-seal", "御批玉玺", "office", "#EF4444", False, 4, _draw_imperial_seal),
     PresetDef("retreat-drum", "退堂鼓", "office", "#F59E0B", False, 4, _draw_retreat_drum),

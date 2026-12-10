@@ -174,12 +174,15 @@ def _run_windows_overlay(
     const_nodes: list[dict] = []
     stamps: list[dict] = []
     hexagrams: list[dict] = []
+    minimal_ticks: list[dict] = []
+    minimal_pulses: list[dict] = []
 
     pt = POINT()
     user32.GetCursorPos(ctypes.byref(pt))
     mx0, my0 = pt.x - vx, pt.y - vy
     last_spawn_x, last_spawn_y = mx0, my0
     last_mouse_x, last_mouse_y = mx0, my0
+    halo_x, halo_y = float(mx0), float(my0)
     last_move_ts = time.monotonic()
     last_zzz_ts = 0.0
     pet_x, pet_y, pet_vx, pet_vy = float(mx0 + 34), float(my0 + 34), 0.0, 0.0
@@ -265,6 +268,12 @@ def _run_windows_overlay(
                 "r": random.uniform(2.5, 4.5), "rot": 0.0, "vrot": 0.0,
                 "life": 1.0, "decay": 0.08, "color": random.choice(["#38D9FF", "#AE7BFF", "#FFFFFF"]),
             })
+        elif trail == "dots":
+            particles.append({
+                "kind": "dot", "x": x, "y": y,
+                "vx": 0.0, "vy": 0.0, "r": 3.5, "rot": 0.0, "vrot": 0.0,
+                "life": 1.0, "decay": 0.07, "color": "#334155",
+            })
         elif trail == "constellation":
             const_nodes.append({
                 "x": x + random.uniform(-10, 10), "y": y + random.uniform(-10, 10),
@@ -277,7 +286,13 @@ def _run_windows_overlay(
 
     def spawn_click(x: float, y: float) -> None:
         nonlocal merit_idx, stamp_idx, tarot_idx
-        if click_fx == "firework":
+        if click_fx == "ring":
+            ripples.append({"x": x, "y": y, "r": 3.0, "max_r": 22.0, "life": 1.0, "color": "#1E293B", "minimal": True})
+        elif click_fx == "ticks":
+            minimal_ticks.append({"x": x, "y": y, "life": 1.0})
+        elif click_fx == "pulse":
+            minimal_pulses.append({"x": x, "y": y, "life": 1.0})
+        elif click_fx == "firework":
             for i in range(20):
                 a = (math.pi * 2 * i) / 20 + random.uniform(-0.2, 0.2)
                 sp = random.uniform(2.4, 5.8)
@@ -316,24 +331,28 @@ def _run_windows_overlay(
             float_texts.append({"x": x, "y": y - 20, "text": fortune, "life": 1.0, "color": "#C084FC", "size": 13})
 
     def tick() -> None:
-        nonlocal last_spawn_x, last_spawn_y, last_mouse_x, last_mouse_y
+        nonlocal last_spawn_x, last_spawn_y, last_mouse_x, last_mouse_y, halo_x, halo_y
         nonlocal last_move_ts, last_zzz_ts, pet_x, pet_y, pet_vx, pet_vy, prev_down, ribbon_hue
 
         now = time.monotonic()
         user32.GetCursorPos(ctypes.byref(pt))
         mx, my = float(pt.x - vx), float(pt.y - vy)
 
+        halo_x += (mx - halo_x) * 0.28
+        halo_y += (my - halo_y) * 0.28
+
         if math.hypot(mx - last_mouse_x, my - last_mouse_y) > 0.6:
             last_mouse_x, last_mouse_y = mx, my
             last_move_ts = now
-            if trail in ("ribbon", "sword", "ink"):
+            if trail in ("ribbon", "sword", "ink", "hairline"):
                 ribbon_hue = (ribbon_hue + 0.018) % 1.0
                 ribbon.append({"x": mx, "y": my, "life": 1.0, "hue": ribbon_hue})
-                if len(ribbon) > 22:
-                    del ribbon[:-22]
+                max_pts = 14 if trail == "hairline" else 22
+                if len(ribbon) > max_pts:
+                    del ribbon[:-max_pts]
 
-        min_dist = 24.0 if trail == "constellation" else (18.0 if trail in ("bubble", "coin") else 9.0)
-        if trail not in ("off", "ribbon") and math.hypot(mx - last_spawn_x, my - last_spawn_y) >= min_dist:
+        min_dist = 24.0 if trail == "constellation" else (14.0 if trail == "dots" else (18.0 if trail in ("bubble", "coin") else 9.0))
+        if trail not in ("off", "ribbon", "hairline", "halo") and math.hypot(mx - last_spawn_x, my - last_spawn_y) >= min_dist:
             spawn_trail(mx, my)
             last_spawn_x, last_spawn_y = mx, my
 
@@ -344,15 +363,25 @@ def _run_windows_overlay(
 
         canvas.delete("all")
 
+        # 0.5 Minimalist soft halo
+        if trail == "halo":
+            r_h = 15.0
+            canvas.create_oval(halo_x - r_h, halo_y - r_h, halo_x + r_h, halo_y + r_h, fill="", outline="#CBD5E1", width=1.4)
+
         # 1. Ribbon trail
         alive_ribbon = []
+        r_decay = 0.085 if trail == "hairline" else 0.05
         for rpt in ribbon:
-            rpt["life"] -= 0.05
+            rpt["life"] -= r_decay
             if rpt["life"] > 0:
                 alive_ribbon.append(rpt)
         ribbon[:] = alive_ribbon
         for i in range(1, len(ribbon)):
             a, b = ribbon[i - 1], ribbon[i]
+            if trail == "hairline":
+                canvas.create_line(a["x"], a["y"], b["x"], b["y"], fill="#FFFFFF", width=3.0, capstyle=tk.ROUND)
+                canvas.create_line(a["x"], a["y"], b["x"], b["y"], fill="#1E293B", width=max(1.0, b["life"] * 1.6), capstyle=tk.ROUND)
+                continue
             if trail == "sword":
                 col = "#2DD4BF"
             elif trail == "ink":
@@ -412,18 +441,50 @@ def _run_windows_overlay(
                 alive_st.append(s)
         stamps[:] = alive_st
 
-        # 2. Ripples
+        # 2. Ripples & minimalist click bursts
         alive_ripples = []
         for rp in ripples:
-            rp["life"] -= 0.04
+            rp["life"] -= 0.068 if rp.get("minimal") else 0.04
             if rp["life"] > 0:
                 r = rp["max_r"] * (1.0 - rp["life"] * rp["life"])
-                canvas.create_oval(
-                    rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r,
-                    outline=rp["color"], width=max(1.0, rp["life"] * 2.8),
-                )
+                if rp.get("minimal"):
+                    canvas.create_oval(rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r, outline="#FFFFFF", width=2.4)
+                    canvas.create_oval(rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r, outline=rp["color"], width=1.2)
+                else:
+                    canvas.create_oval(
+                        rp["x"] - r, rp["y"] - r, rp["x"] + r, rp["y"] + r,
+                        outline=rp["color"], width=max(1.0, rp["life"] * 2.8),
+                    )
                 alive_ripples.append(rp)
         ripples[:] = alive_ripples
+
+        alive_ticks = []
+        for tk_fx in minimal_ticks:
+            tk_fx["life"] -= 0.075
+            if tk_fx["life"] > 0:
+                prog = 1.0 - tk_fx["life"]
+                r0 = 4.5 + prog * 10.0
+                r1 = r0 + 6.5 * tk_fx["life"] + 2.0
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    x0, y0 = tk_fx["x"] + dx * r0, tk_fx["y"] + dy * r0
+                    x1, y1 = tk_fx["x"] + dx * r1, tk_fx["y"] + dy * r1
+                    canvas.create_line(x0, y0, x1, y1, fill="#FFFFFF", width=2.8, capstyle=tk.ROUND)
+                    canvas.create_line(x0, y0, x1, y1, fill="#1E293B", width=1.4, capstyle=tk.ROUND)
+                alive_ticks.append(tk_fx)
+        minimal_ticks[:] = alive_ticks
+
+        alive_pulses = []
+        for mp in minimal_pulses:
+            mp["life"] -= 0.062
+            if mp["life"] > 0:
+                r = 3.5 + (1.0 - mp["life"]) * 19.0
+                canvas.create_oval(mp["x"] - r, mp["y"] - r, mp["x"] + r, mp["y"] + r, outline="#FFFFFF", width=2.2)
+                canvas.create_oval(mp["x"] - r, mp["y"] - r, mp["x"] + r, mp["y"] + r, outline="#1E293B", width=1.1)
+                if mp["life"] > 0.45:
+                    dr = 3.6 * ((mp["life"] - 0.45) / 0.55) + 0.8
+                    canvas.create_oval(mp["x"] - dr, mp["y"] - dr, mp["x"] + dr, mp["y"] + dr, fill="#1E293B", outline="#FFFFFF", width=1.0)
+                alive_pulses.append(mp)
+        minimal_pulses[:] = alive_pulses
 
         # 3. Particles
         alive_p = []
@@ -472,6 +533,9 @@ def _run_windows_overlay(
                 w = max(2.2, abs(math.cos(p["rot"])) * p["r"])
                 h = p["r"]
                 canvas.create_oval(x - w, y - h, x + w, y + h, fill=p["color"], outline="#C47A0D", width=1.5)
+            elif k == "dot":
+                rd = max(0.8, p["r"] * p["life"])
+                canvas.create_oval(x - rd, y - rd, x + rd, y + rd, fill=p["color"], outline="#FFFFFF", width=1.0)
             else:
                 canvas.create_oval(x - r, y - r, x + r, y + r, fill=p["color"], outline="")
             alive_p.append(p)
@@ -529,13 +593,13 @@ def main() -> int:
         p.add_argument("--pet-size", type=int, default=52, help="Pet follower size in points/px (default: 52)")
         p.add_argument(
             "--trail",
-            choices=["off", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix", "sword", "ink", "constellation"],
+            choices=["off", "hairline", "dots", "halo", "star", "sakura", "ribbon", "bubble", "snow", "coin", "lightning", "ember", "matrix", "sword", "ink", "constellation"],
             default="off",
             help="Trail style (default: off)",
         )
         p.add_argument(
             "--click-fx",
-            choices=["off", "firework", "ripple", "merit", "target", "bagua", "tribulation", "stamp", "tarot"],
+            choices=["off", "ring", "ticks", "pulse", "firework", "ripple", "merit", "target", "bagua", "tribulation", "stamp", "tarot"],
             default="off",
             help="Click effect style (default: off)",
         )

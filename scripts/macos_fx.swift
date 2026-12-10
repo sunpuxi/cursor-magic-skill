@@ -42,7 +42,19 @@ func parseArgs() -> Config {
 }
 
 enum ParticleKind {
-    case star, sakura, spark, bubble, snow, coin, ember
+    case star, sakura, spark, bubble, snow, coin, ember, minimalDot
+}
+
+struct MinimalTickBurst {
+    var x: CGFloat
+    var y: CGFloat
+    var life: CGFloat
+}
+
+struct MinimalPulse {
+    var x: CGFloat
+    var y: CGFloat
+    var life: CGFloat
 }
 
 struct LightningBolt {
@@ -118,6 +130,7 @@ struct RippleWave {
     var maxRadius: CGFloat
     var life: CGFloat
     var color: NSColor
+    var minimal: Bool = false
 }
 
 struct FloatText {
@@ -142,6 +155,10 @@ final class FxOverlayView: NSView {
     var stamps: [RedStamp] = []
     var hexagrams: [HexagramFormation] = []
     var starsGraph: [ConstellationNode] = []
+    var minimalTicks: [MinimalTickBurst] = []
+    var minimalPulses: [MinimalPulse] = []
+    var haloPos: NSPoint = NSEvent.mouseLocation
+    var haloVel: NSPoint = .zero
     var xianxiaIdx: Int = 0
     var stampIdx: Int = 0
     var tarotIdx: Int = 0
@@ -312,6 +329,13 @@ final class FxOverlayView: NSView {
                     color: NSColor(srgbRed: 0.98, green: 0.78, blue: 0.26, alpha: 1)
                 ))
             }
+        case "dots":
+            particles.append(Particle(
+                kind: .minimalDot, x: p.x, y: p.y,
+                vx: 0, vy: 0, size: 3.6, rot: 0, vrot: 0,
+                life: 1.0, decay: 0.068,
+                color: NSColor(srgbRed: 0.18, green: 0.22, blue: 0.28, alpha: 1)
+            ))
         case "constellation":
             let palette: [NSColor] = [
                 NSColor(srgbRed: 1.0, green: 0.86, blue: 0.44, alpha: 1),
@@ -337,6 +361,16 @@ final class FxOverlayView: NSView {
 
     func spawnClickFx(at p: NSPoint) {
         switch config.clickFx {
+        case "ring":
+            ripples.append(RippleWave(
+                x: p.x, y: p.y, radius: 3, maxRadius: 22, life: 1.0,
+                color: NSColor(srgbRed: 0.12, green: 0.16, blue: 0.23, alpha: 1),
+                minimal: true
+            ))
+        case "ticks":
+            minimalTicks.append(MinimalTickBurst(x: p.x, y: p.y, life: 1.0))
+        case "pulse":
+            minimalPulses.append(MinimalPulse(x: p.x, y: p.y, life: 1.0))
         case "firework":
             let n = 22
             for i in 0..<n {
@@ -457,17 +491,23 @@ final class FxOverlayView: NSView {
         if moved > 0.5 {
             mousePos = localMouse
             lastMoveTime = now
-            if config.trail == "ribbon" || config.trail == "sword" || config.trail == "ink" {
+            if config.trail == "ribbon" || config.trail == "sword" || config.trail == "ink" || config.trail == "hairline" {
                 ribbonHue = (ribbonHue + 0.015).truncatingRemainder(dividingBy: 1.0)
                 ribbon.append(RibbonPoint(x: localMouse.x, y: localMouse.y, life: 1.0, hue: ribbonHue))
-                let maxPts = (config.trail == "sword") ? 18 : 26
+                let maxPts = (config.trail == "hairline") ? 14 : ((config.trail == "sword") ? 18 : 26)
                 if ribbon.count > maxPts { ribbon.removeFirst(ribbon.count - maxPts) }
             }
         }
 
+        // Smooth damped halo tracking
+        let dxH = localMouse.x - haloPos.x
+        let dyH = localMouse.y - haloPos.y
+        haloVel = NSPoint(x: dxH * 0.28, y: dyH * 0.28)
+        haloPos = NSPoint(x: haloPos.x + haloVel.x, y: haloPos.y + haloVel.y)
+
         let minDist: CGFloat = (config.trail == "constellation")
             ? 24.0
-            : ((config.trail == "bubble" || config.trail == "coin") ? 18.0 : 8.5)
+            : (config.trail == "dots" ? 14.0 : ((config.trail == "bubble" || config.trail == "coin") ? 18.0 : 8.5))
         if hypot(localMouse.x - lastSpawnPos.x, localMouse.y - lastSpawnPos.y) >= minDist {
             spawnTrail(at: localMouse)
             lastSpawnPos = localMouse
@@ -480,17 +520,28 @@ final class FxOverlayView: NSView {
         prevButtons = buttons
 
         // Update ribbon
+        let ribbonDecay: CGFloat = (config.trail == "hairline") ? 0.085 : 0.045
         ribbon = ribbon.compactMap { pt in
             var n = pt
-            n.life -= 0.045
+            n.life -= ribbonDecay
             return n.life > 0 ? n : nil
         }
 
         // Update ripples
         ripples = ripples.compactMap { r in
             var n = r
-            n.life -= 0.036
+            n.life -= n.minimal ? 0.068 : 0.036
             n.radius = n.maxRadius * (1.0 - n.life * n.life)
+            return n.life > 0 ? n : nil
+        }
+        minimalTicks = minimalTicks.compactMap { t in
+            var n = t
+            n.life -= 0.075
+            return n.life > 0 ? n : nil
+        }
+        minimalPulses = minimalPulses.compactMap { p in
+            var n = p
+            n.life -= 0.062
             return n.life > 0 ? n : nil
         }
 
@@ -550,7 +601,7 @@ final class FxOverlayView: NSView {
             case .ember:
                 p.vx *= 0.96
                 p.vy += 0.04
-            case .star:
+            case .minimalDot, .star:
                 break
             }
             p.life -= p.decay
@@ -639,7 +690,27 @@ final class FxOverlayView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(dirtyRect)
 
-        // 1. Draw ribbon / sword Qi / calligraphy ink trails
+        // 0.5 Draw minimalist frosted soft halo
+        if config.trail == "halo" {
+            let speed = hypot(haloVel.x, haloVel.y)
+            let stretch = min(1.45, 1.0 + speed * 0.025)
+            let squash = 1.0 / sqrt(stretch)
+            let angle = atan2(haloVel.y, haloVel.x)
+            let baseR: CGFloat = 15.0 + min(4.0, speed * 0.12)
+            ctx.saveGState()
+            ctx.translateBy(x: haloPos.x, y: haloPos.y)
+            if speed > 0.6 { ctx.rotate(by: angle) }
+            ctx.scaleBy(x: stretch, y: squash)
+            let rect = CGRect(x: -baseR, y: -baseR, width: baseR * 2, height: baseR * 2)
+            ctx.setFillColor(NSColor(srgbRed: 0.58, green: 0.64, blue: 0.72, alpha: 0.16).cgColor)
+            ctx.fillEllipse(in: rect)
+            ctx.setStrokeColor(NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.36).cgColor)
+            ctx.setLineWidth(1.0)
+            ctx.strokeEllipse(in: rect)
+            ctx.restoreGState()
+        }
+
+        // 1. Draw ribbon / sword Qi / calligraphy ink / hairline trails
         if ribbon.count >= 2 {
             ctx.saveGState()
             ctx.setLineCap(.round)
@@ -647,7 +718,15 @@ final class FxOverlayView: NSView {
             for i in 1..<ribbon.count {
                 let a = ribbon[i - 1]
                 let b = ribbon[i]
-                if config.trail == "sword" {
+                if config.trail == "hairline" {
+                    // Dual-contrast 1.5px minimalist pen hairline
+                    ctx.setStrokeColor(NSColor(srgbRed: 1.0, green: 1.0, blue: 1.0, alpha: b.life * 0.45).cgColor)
+                    ctx.setLineWidth(3.2)
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                    ctx.setStrokeColor(NSColor(srgbRed: 0.12, green: 0.16, blue: 0.23, alpha: b.life * 0.85).cgColor)
+                    ctx.setLineWidth(max(0.8, b.life * 1.6))
+                    ctx.beginPath(); ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y)); ctx.strokePath()
+                } else if config.trail == "sword" {
                     // Outer jade-cyan glow + razor-sharp white core
                     ctx.setStrokeColor(NSColor(srgbRed: 0.16, green: 0.88, blue: 0.80, alpha: b.life * 0.50).cgColor)
                     ctx.setLineWidth(max(2.0, b.life * 15.0))
@@ -858,15 +937,76 @@ final class FxOverlayView: NSView {
 
         for r in ripples {
             ctx.saveGState()
-            ctx.setStrokeColor(r.color.withAlphaComponent(r.life * 0.85).cgColor)
-            ctx.setLineWidth(max(1.0, r.life * 3.0))
-            ctx.strokeEllipse(in: CGRect(x: r.x - r.radius, y: r.y - r.radius, width: r.radius * 2, height: r.radius * 2))
+            let rect = CGRect(x: r.x - r.radius, y: r.y - r.radius, width: r.radius * 2, height: r.radius * 2)
+            if r.minimal {
+                ctx.setStrokeColor(NSColor.white.withAlphaComponent(r.life * 0.55).cgColor)
+                ctx.setLineWidth(2.6)
+                ctx.strokeEllipse(in: rect)
+                ctx.setStrokeColor(r.color.withAlphaComponent(r.life * 0.88).cgColor)
+                ctx.setLineWidth(1.2)
+                ctx.strokeEllipse(in: rect)
+            } else {
+                ctx.setStrokeColor(r.color.withAlphaComponent(r.life * 0.85).cgColor)
+                ctx.setLineWidth(max(1.0, r.life * 3.0))
+                ctx.strokeEllipse(in: rect)
+            }
+            ctx.restoreGState()
+        }
+
+        // 2.2 Draw minimalist 4-way tick bursts & pulse dots
+        for t in minimalTicks {
+            let p = 1.0 - t.life
+            let r0 = 4.5 + p * 10.0
+            let r1 = r0 + 6.5 * t.life + 2.0
+            ctx.saveGState()
+            ctx.setLineCap(.round)
+            let dirs: [(CGFloat, CGFloat)] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            for (dx, dy) in dirs {
+                let p0 = CGPoint(x: t.x + dx * r0, y: t.y + dy * r0)
+                let p1 = CGPoint(x: t.x + dx * r1, y: t.y + dy * r1)
+                ctx.setStrokeColor(NSColor.white.withAlphaComponent(t.life * 0.65).cgColor)
+                ctx.setLineWidth(3.0)
+                ctx.beginPath(); ctx.move(to: p0); ctx.addLine(to: p1); ctx.strokePath()
+                ctx.setStrokeColor(NSColor(srgbRed: 0.10, green: 0.14, blue: 0.20, alpha: t.life * 0.92).cgColor)
+                ctx.setLineWidth(1.4)
+                ctx.beginPath(); ctx.move(to: p0); ctx.addLine(to: p1); ctx.strokePath()
+            }
+            ctx.restoreGState()
+        }
+
+        for mp in minimalPulses {
+            let p = 1.0 - mp.life
+            let r = 3.5 + p * 19.0
+            ctx.saveGState()
+            let ringRect = CGRect(x: mp.x - r, y: mp.y - r, width: r * 2, height: r * 2)
+            ctx.setStrokeColor(NSColor.white.withAlphaComponent(mp.life * 0.50).cgColor)
+            ctx.setLineWidth(2.4)
+            ctx.strokeEllipse(in: ringRect)
+            ctx.setStrokeColor(NSColor(srgbRed: 0.14, green: 0.18, blue: 0.25, alpha: mp.life * 0.85).cgColor)
+            ctx.setLineWidth(1.1)
+            ctx.strokeEllipse(in: ringRect)
+            if mp.life > 0.45 {
+                let dotAlpha = (mp.life - 0.45) / 0.55
+                let dr = 3.6 * dotAlpha + 0.8
+                ctx.setFillColor(NSColor.white.withAlphaComponent(dotAlpha * 0.75).cgColor)
+                ctx.fillEllipse(in: CGRect(x: mp.x - dr - 1, y: mp.y - dr - 1, width: (dr + 1) * 2, height: (dr + 1) * 2))
+                ctx.setFillColor(NSColor(srgbRed: 0.10, green: 0.14, blue: 0.20, alpha: dotAlpha * 0.92).cgColor)
+                ctx.fillEllipse(in: CGRect(x: mp.x - dr, y: mp.y - dr, width: dr * 2, height: dr * 2))
+            }
             ctx.restoreGState()
         }
 
         // 3. Draw particles
         for p in particles {
             switch p.kind {
+            case .minimalDot:
+                let r = max(0.8, p.size * p.life)
+                ctx.saveGState()
+                ctx.setFillColor(NSColor.white.withAlphaComponent(p.life * 0.72).cgColor)
+                ctx.fillEllipse(in: CGRect(x: p.x - r - 1.0, y: p.y - r - 1.0, width: (r + 1.0) * 2, height: (r + 1.0) * 2))
+                ctx.setFillColor(p.color.withAlphaComponent(p.life * 0.88).cgColor)
+                ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                ctx.restoreGState()
             case .star:
                 drawStar(ctx: ctx, p: p)
             case .sakura:
@@ -963,6 +1103,9 @@ final class MenuBarController: NSObject {
         let menu = NSMenu()
         let trails: [(String, String)] = [
             ("off", "拖尾：关闭"),
+            ("hairline", "拖尾：✒️ 细线笔迹"),
+            ("dots", "拖尾：⚪ 微点残影"),
+            ("halo", "拖尾：🌫️ 柔雾微光"),
             ("star", "拖尾：✨ 星光"),
             ("sakura", "拖尾：🌸 樱花"),
             ("ribbon", "拖尾：🌈 彩虹流光"),
@@ -988,6 +1131,9 @@ final class MenuBarController: NSObject {
 
         let clicks: [(String, String)] = [
             ("off", "点击特效：关闭"),
+            ("ring", "点击特效：⭕ 清脆细环"),
+            ("ticks", "点击特效：➕ 四向短芒"),
+            ("pulse", "点击特效：🔘 呼吸轻点"),
             ("stamp", "点击特效：🟥 御批盖红章"),
             ("tarot", "点击特效：🔮 塔罗六芒星阵"),
             ("firework", "点击特效：🎆 烟花"),
